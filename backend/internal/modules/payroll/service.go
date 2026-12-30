@@ -817,14 +817,14 @@ func (s *service) BlastPayslipEmail(ctx context.Context, id uint) error {
 	subject := fmt.Sprintf("Payslip: %s - %s", periodStr, payroll.Employee.FullName)
 	fileName := fmt.Sprintf("Payslip_%s_%s.pdf", strings.ReplaceAll(payroll.Employee.FullName, " ", "-"), payroll.PeriodDate.Format("Jan2006"))
 
-	htmlBody := fmt.Sprintf(`
-		<h3>Hello %s,</h3>
-		<p>Terlampir adalah slip gaji Anda untuk periode <strong>%s</strong>.</p>
-		<p>Harap jaga kerahasiaan dokumen ini. Jika ada pertanyaan, silakan hubungi tim HR.</p>
-		<br>
-		<p>Salam,</p>
-		<p><strong>HR Manager</strong></p>
-	`, payroll.Employee.FullName, periodStr)
+	htmlBody, err := utils.RenderEmail(constants.PayslipEmailTemplate, map[string]any{
+		"Name":     payroll.Employee.FullName,
+		"Period":   periodStr,
+		"FileName": fileName,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to render email: %w", err)
+	}
 
 	err = s.email.SendWithAttachment(
 		payroll.Employee.Email,

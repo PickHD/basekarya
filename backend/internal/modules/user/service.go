@@ -4,6 +4,7 @@ import (
 	"basekarya-backend/internal/config"
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/pkg/constants"
+	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"context"
@@ -303,12 +304,12 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 		return nil, err
 	}
 
-	var generatedUsername string
+	var generatedUsername, plainPassword string
 
 	err = s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		generatedUsername = utils.GenerateUsername(req.FullName)
 
-		plainPassword := config.GenerateRandomPassword(12)
+		plainPassword = config.GenerateRandomPassword(12)
 		hashPass, err := s.bcrypt.HashPassword(plainPassword)
 		if err != nil {
 			return err
@@ -350,31 +351,28 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 			return err
 		}
 
-		if req.Email != "" {
-			go func() {
-				subject := "Basekarya - Akun Karyawan Baru"
-				htmlBody := fmt.Sprintf(`
-					<h2>Selamat datang di Basekarya!</h2>
-					<p>Halo <strong>%s</strong>,</p>
-					<p>Akun karyawan Anda telah dibuat. Berikut kredensial login Anda:</p>
-					<table style="border-collapse: collapse; margin: 16px 0;">
-						<tr><td style="padding: 8px 16px; border: 1px solid #ddd; background: #f9f9f9; font-weight: bold;">Username</td><td style="padding: 8px 16px; border: 1px solid #ddd;">%s</td></tr>
-						<tr><td style="padding: 8px 16px; border: 1px solid #ddd; background: #f9f9f9; font-weight: bold;">Password</td><td style="padding: 8px 16px; border: 1px solid #ddd;">%s</td></tr>
-					</table>
-					<p style="color: #e74c3c; font-weight: bold;">Penting: Segera ubah password Anda setelah login pertama.</p>
-					<br>
-					<p>Terima kasih,</p>
-					<p><strong>HR Team</strong></p>
-				`, req.FullName, generatedUsername, plainPassword)
-				_ = s.email.Send(req.Email, subject, htmlBody)
-			}()
-		}
-
 		return s.leaveGenerator.GenerateInitialBalance(ctx, newEmp.ID)
 	})
 
 	if err != nil {
 		return nil, err
+	}
+
+	// Only now does the account exist: the transaction can no longer be rolled back.
+	if req.Email != "" {
+		go func() {
+			body, err := utils.RenderEmail(constants.NewEmployeeEmailTemplate, map[string]any{
+				"Name":     req.FullName,
+				"Username": generatedUsername,
+				"Password": plainPassword,
+			})
+			if err == nil {
+				err = s.email.Send(req.Email, "Basekarya - Akun Karyawan Baru", body)
+			}
+			if err != nil {
+				logger.Errorw("failed to send login details to new employee: ", err)
+			}
+		}()
 	}
 
 	return &CreateEmployeeResponse{Username: generatedUsername}, nil

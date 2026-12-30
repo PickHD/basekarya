@@ -954,3 +954,59 @@ func TestService_RejectsPlacementOutsideTheCompany(t *testing.T) {
 }
 
 var errDatabase = errors.New("db error")
+
+func TestService_CreateEmployee_SendsTheLoginDetails(t *testing.T) {
+	svc, repo, hasher, _, _, leaveGen, _, sub, email := newTestUserService()
+	sub.On("CheckEmployeeLimit", mock.Anything).Return(true, nil)
+	repo.On("FindRoleByID", mock.Anything, uint(1)).Return(&rbac.Role{ID: 1, Name: "EMPLOYEE"}, nil)
+	repo.On("DepartmentExists", mock.Anything, uint(1)).Return(true, nil)
+	repo.On("ShiftExists", mock.Anything, uint(1)).Return(true, nil)
+	repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+	repo.On("CreateEmployee", mock.Anything, mock.Anything).Return(nil)
+	leaveGen.On("GenerateInitialBalance", mock.Anything, mock.Anything).Return(nil)
+	var password string
+	hasher.On("HashPassword", mock.Anything).Return("hash", nil).Run(func(args mock.Arguments) { password = args.String(0) })
+	bodies := make(chan string, 1)
+	email.On("Send", "jane@example.com", "Basekarya - Akun Karyawan Baru", mock.Anything).Return(nil).
+		Run(func(args mock.Arguments) { bodies <- args.String(2) })
+
+	resp, err := svc.CreateEmployee(testutil.CtxWithTenant(1, 1, false), &CreateEmployeeRequest{
+		FullName: "Jane <b>Doe</b>", NIK: "EMP002", DepartmentID: 1, ShiftID: 1, RoleID: 1, Email: "jane@example.com",
+	})
+	require.NoError(t, err)
+
+	select {
+	case body := <-bodies:
+		assert.Contains(t, body, `<div class="header">`)
+		assert.Contains(t, body, "Halo Jane &lt;b&gt;Doe&lt;/b&gt;,")
+		assert.Contains(t, body, "<td>"+resp.Username+"</td>")
+		assert.Contains(t, body, "<td>"+password+"</td>")
+	case <-time.After(2 * time.Second):
+		t.Fatal("no email was sent")
+	}
+}
+
+func TestService_CreateEmployee_SendsNothingWhenRolledBack(t *testing.T) {
+	svc, repo, hasher, _, _, leaveGen, _, sub, email := newTestUserService()
+	sub.On("CheckEmployeeLimit", mock.Anything).Return(true, nil)
+	repo.On("FindRoleByID", mock.Anything, uint(1)).Return(&rbac.Role{ID: 1, Name: "EMPLOYEE"}, nil)
+	repo.On("DepartmentExists", mock.Anything, uint(1)).Return(true, nil)
+	repo.On("ShiftExists", mock.Anything, uint(1)).Return(true, nil)
+	repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+	repo.On("CreateEmployee", mock.Anything, mock.Anything).Return(nil)
+	hasher.On("HashPassword", mock.Anything).Return("hash", nil)
+	leaveGen.On("GenerateInitialBalance", mock.Anything, mock.Anything).Return(errors.New("no leave types"))
+	sent := make(chan struct{}, 1)
+	email.On("Send", mock.Anything, mock.Anything, mock.Anything).Return(nil).Run(func(mock.Arguments) { sent <- struct{}{} })
+
+	_, err := svc.CreateEmployee(testutil.CtxWithTenant(1, 1, false), &CreateEmployeeRequest{
+		FullName: "Jane Doe", NIK: "EMP002", DepartmentID: 1, ShiftID: 1, RoleID: 1, Email: "jane@example.com",
+	})
+
+	require.EqualError(t, err, "no leave types")
+	select {
+	case <-sent:
+		t.Fatal("sent login details for an account that does not exist")
+	case <-time.After(50 * time.Millisecond):
+	}
+}
