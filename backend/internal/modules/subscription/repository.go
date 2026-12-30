@@ -2,10 +2,14 @@ package subscription
 
 import (
 	"basekarya-backend/pkg/constants"
+	"basekarya-backend/pkg/utils"
 	"context"
+	"errors"
 
 	"gorm.io/gorm"
 )
+
+var errAlreadyReviewed = errors.New("request already reviewed")
 
 type Repository interface {
 	FindAllPlans(ctx context.Context) ([]SubscriptionPlan, error)
@@ -46,7 +50,7 @@ func (r *repository) FindPlanBySlug(ctx context.Context, slug string) (*Subscrip
 
 func (r *repository) FindPlanByID(ctx context.Context, id uint) (*SubscriptionPlan, error) {
 	var plan SubscriptionPlan
-	err := r.db.First(&plan, id).Error
+	err := utils.GetDBFromContext(ctx, r.db).First(&plan, id).Error
 	return &plan, err
 }
 
@@ -92,8 +96,21 @@ func (r *repository) FindAllPendingRequests(ctx context.Context) ([]Subscription
 	return results, err
 }
 
+// UpdateRequest stores the review of a pending request. It returns
+// errAlreadyReviewed when another reviewer got there first.
 func (r *repository) UpdateRequest(ctx context.Context, req *SubscriptionRequest) error {
-	return r.db.WithContext(ctx).Save(req).Error
+	result := utils.GetDBFromContext(ctx, r.db).WithContext(ctx).
+		Model(&SubscriptionRequest{}).
+		Where("id = ? AND status = ?", req.ID, constants.SubReqStatusPending).
+		Select("Status", "ReviewedBy", "ReviewedAt", "Notes", "ProofPaymentURL").
+		Updates(req)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errAlreadyReviewed
+	}
+	return nil
 }
 
 func (r *repository) FindAllRequests(ctx context.Context) ([]SubscriptionRequestResponse, error) {

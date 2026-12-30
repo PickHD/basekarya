@@ -42,7 +42,7 @@ func newApprovalFixture(t *testing.T, currentPlanID uint, roles ...rbac.Role) *a
 		db: tdb, repo: new(mockRepo), company: new(mockCompanyRepo), user: new(mockUser), cache: new(mockCache),
 	}
 	storage := new(mockStorage)
-	f.svc = NewService(f.repo, f.company, rbac.NewRepository(tdb.DB), f.user, f.cache, storage)
+	f.svc = NewService(f.repo, f.company, rbac.NewRepository(tdb.DB), f.user, f.cache, storage, testutil.NewTestTransactionManager(tdb.DB))
 
 	f.repo.On("FindRequestByID", mock.Anything, uint(1)).Return(&SubscriptionRequest{
 		ID: 1, CompanyID: 1, CurrentPlanID: currentPlanID, RequestedPlanID: 3, Status: constants.SubReqStatusPending,

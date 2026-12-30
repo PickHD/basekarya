@@ -1,6 +1,7 @@
 package subscription
 
 import (
+	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/pkg/constants"
@@ -26,16 +27,20 @@ type Service interface {
 }
 
 type service struct {
-	repo    Repository
-	company company.Repository
-	role    RoleProvider
-	user    UserProvider
-	cache   CacheProvider
-	storage StorageProvider
+	repo               Repository
+	company            company.Repository
+	role               RoleProvider
+	user               UserProvider
+	cache              CacheProvider
+	storage            StorageProvider
+	transactionManager infrastructure.TransactionManager
 }
 
-func NewService(repo Repository, companyRepo company.Repository, role RoleProvider, user UserProvider, cache CacheProvider, storage StorageProvider) Service {
-	return &service{repo: repo, company: companyRepo, role: role, user: user, cache: cache, storage: storage}
+func NewService(repo Repository, companyRepo company.Repository, role RoleProvider, user UserProvider, cache CacheProvider, storage StorageProvider, transactionManager infrastructure.TransactionManager) Service {
+	return &service{
+		repo: repo, company: companyRepo, role: role, user: user, cache: cache, storage: storage,
+		transactionManager: transactionManager,
+	}
 }
 
 func (s *service) ListPlans(ctx context.Context) ([]PlanResponse, error) {
@@ -129,10 +134,9 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 	}
 
 	if subReq.Status != constants.SubReqStatusPending {
-		return errors.New("request already reviewed")
+		return errAlreadyReviewed
 	}
 
-	var approval *planApproval
 	if req.Status == constants.SubReqStatusApproved {
 		if proofPayment == nil {
 			return errors.New("proof of payment is required")
@@ -144,11 +148,6 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 			return fmt.Errorf("failed to upload proof of payment: %w", err)
 		}
 		subReq.ProofPaymentURL = &proofURL
-
-		approval, err = s.preparePlanApproval(ctx, subReq)
-		if err != nil {
-			return err
-		}
 	}
 
 	reviewerID := utils.GetUserIDFromCtx(ctx)
@@ -159,12 +158,35 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 	subReq.ReviewedAt = &now
 	subReq.Notes = req.Notes
 
-	if err := s.repo.UpdateRequest(ctx, subReq); err != nil {
-		return fmt.Errorf("failed to update request: %w", err)
+	var approval *planApproval
+	err = s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
+		if req.Status == constants.SubReqStatusApproved {
+			var err error
+			if approval, err = s.preparePlanApproval(ctx, subReq); err != nil {
+				return err
+			}
+		}
+
+		if err := s.repo.UpdateRequest(ctx, subReq); err != nil {
+			if errors.Is(err, errAlreadyReviewed) {
+				return err
+			}
+			return fmt.Errorf("failed to update request: %w", err)
+		}
+
+		if approval == nil {
+			return nil
+		}
+		return s.applyPlanApproval(ctx, subReq, approval)
+	})
+	if err != nil {
+		return err
 	}
 
+	// Only after the commit: clearing earlier would let a concurrent read cache
+	// the old plan again.
 	if approval != nil {
-		return s.applyPlanApproval(ctx, subReq, approval)
+		s.clearPlanCaches(ctx, subReq.CompanyID, approval.superadminRoleID)
 	}
 
 	return nil
@@ -224,23 +246,30 @@ func (s *service) applyPlanApproval(ctx context.Context, subReq *SubscriptionReq
 		return fmt.Errorf("failed to update company plan: %w", err)
 	}
 
-	_ = s.cache.Del(ctx, fmt.Sprintf(constants.SUBSCRIPTION_FEATURES_CACHE_KEY, subReq.CompanyID))
-	_ = s.cache.Del(ctx, fmt.Sprintf(constants.COMPANY_PROFILE_CACHE_KEY, subReq.CompanyID))
-
 	// Only the tenant's administrator receives the plan permissions. Access for
 	// every other role is decided by the tenant itself.
 	if err := s.role.AssignPermissions(ctx, approval.superadminRoleID, approval.permissionIDs, subReq.CompanyID); err != nil {
 		return fmt.Errorf("failed to assign plan permissions: %w", err)
 	}
-	for _, key := range rbac.RolePermissionCacheKeys(subReq.CompanyID, approval.superadminRoleID) {
-		_ = s.cache.Del(ctx, key)
-	}
 
 	if planChanged {
-		_ = s.user.ForceResetPasswordByCompanyID(ctx, subReq.CompanyID)
+		if err := s.user.ForceResetPasswordByCompanyID(ctx, subReq.CompanyID); err != nil {
+			return fmt.Errorf("failed to force password reset: %w", err)
+		}
 	}
 
 	return nil
+}
+
+func (s *service) clearPlanCaches(ctx context.Context, companyID, superadminRoleID uint) {
+	keys := append(
+		rbac.RolePermissionCacheKeys(companyID, superadminRoleID),
+		fmt.Sprintf(constants.SUBSCRIPTION_FEATURES_CACHE_KEY, companyID),
+		fmt.Sprintf(constants.COMPANY_PROFILE_CACHE_KEY, companyID),
+	)
+	for _, key := range keys {
+		_ = s.cache.Del(ctx, key)
+	}
 }
 
 func (s *service) ListAllRequests(ctx context.Context) ([]SubscriptionRequestResponse, error) {

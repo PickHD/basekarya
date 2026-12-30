@@ -6,6 +6,7 @@ import (
 
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
+	"basekarya-backend/internal/testutil"
 
 	"github.com/stretchr/testify/mock"
 )
@@ -267,6 +268,6 @@ func newTestSubscriptionService() (Service, *mockRepo, *mockCompanyRepo, *mockRo
 	cache := new(mockCache)
 	storage := new(mockStorage)
 
-	svc := NewService(repo, companyRepo, role, user, cache, storage)
+	svc := NewService(repo, companyRepo, role, user, cache, storage, testutil.NewMockTransactionManager())
 	return svc, repo, companyRepo, role, user, cache, storage
 }
