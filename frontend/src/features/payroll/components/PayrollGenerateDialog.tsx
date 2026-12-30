@@ -95,7 +95,8 @@ export function PayrollGenerateDialog({ open, onOpenChange }: Props) {
           </DialogTitle>
           <DialogDescription>
             Sistem akan menghitung gaji pokok, potongan telat, dan reimbursement
-            untuk periode yang dipilih.
+            untuk periode yang dipilih. Gaji karyawan yang masuk atau keluar di
+            tengah bulan dihitung prorata per hari kalender.
           </DialogDescription>
         </DialogHeader>
 

@@ -69,8 +69,16 @@ const formSchema = z.object({
   position: z.string().min(1, "Position is required"),
   marital_status: z.string().min(1, "marital status is required"),
   dependents_count: z.string().min(1, "dependents count is required"),
+  join_date: z.string(),
   last_working_date: z.string(),
-});
+}).refine(
+  ({ join_date, last_working_date }) =>
+    !join_date || !last_working_date || last_working_date >= join_date,
+  {
+    path: ["last_working_date"],
+    message: "Last working date is before the join date",
+  },
+);
 
 interface EmployeeFormDialogProps {
   open: boolean;
@@ -106,6 +114,7 @@ export function EmployeeFormDialog({
       position: "",
       marital_status: "",
       dependents_count: "0",
+      join_date: "",
       last_working_date: "",
     },
   });
@@ -128,6 +137,7 @@ export function EmployeeFormDialog({
           position: employeeToEdit.position,
           marital_status: employeeToEdit.marital_status,
           dependents_count: String(employeeToEdit.dependents_count ?? 0),
+          join_date: employeeToEdit.join_date ?? "",
           last_working_date: employeeToEdit.last_working_date ?? "",
         });
       } else {
@@ -142,6 +152,7 @@ export function EmployeeFormDialog({
           position: "",
           marital_status: "",
           dependents_count: "0",
+          join_date: "",
           last_working_date: "",
         });
       }
@@ -177,6 +188,7 @@ export function EmployeeFormDialog({
                 position: values.position,
                 marital_status: values.marital_status,
                 dependents_count: Number(values.dependents_count),
+                join_date: values.join_date,
                 ...(isEdit && { last_working_date: values.last_working_date }),
               };
               onSubmit(payload);
@@ -421,6 +433,25 @@ export function EmployeeFormDialog({
               )}
             />
 
+            <FormField
+              control={form.control}
+              name="join_date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Join Date</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} />
+                  </FormControl>
+                  <p className="text-xs text-slate-500">
+                    Payroll starts in this month and is prorated by calendar
+                    days. Leave it empty if payroll should always cover full
+                    months.
+                  </p>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             {isEdit && (
               <FormField
                 control={form.control}
@@ -433,8 +464,8 @@ export function EmployeeFormDialog({
                     </FormControl>
                     <p className="text-xs text-slate-500">
                       Fill this in before generating the payroll of the last
-                      month. That payroll settles the PPh 21 of the year, and
-                      later months are skipped.
+                      month. That payroll is prorated by calendar days and
+                      settles the PPh 21 of the year. Later months are skipped.
                     </p>
                     <FormMessage />
                   </FormItem>

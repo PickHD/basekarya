@@ -134,6 +134,11 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 			}
 			continue
 		}
+		worked, daysInMonth := workedDays(emp, periodDate)
+		if worked == 0 {
+			// not started yet
+			continue
+		}
 		if year.settledFrom(req.Month) {
 			warnings = append(warnings, fmt.Sprintf("%s was skipped for %s, because PPh 21 was already settled in a later month",
 				emp.FullName, monthName(req.Year, req.Month)))
@@ -147,7 +152,7 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		// the last tax month of the year settles the tax of the whole year
 		settlesTax := s.taxProv != nil && (req.Month == int(time.December) || leavesThisMonth)
 		if settlesTax && !req.AllowIncompleteYear {
-			if missing := year.missingMonths(req.Month); len(missing) > 0 {
+			if missing := year.missingMonths(firstMonth(emp, req.Year), req.Month); len(missing) > 0 {
 				incomplete = append(incomplete, IncompleteTaxYear{
 					EmployeeID: emp.ID, EmployeeName: emp.FullName, EmployeeNIK: emp.NIK, MissingMonths: missing,
 				})
@@ -156,7 +161,8 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		}
 
 		// take data with O(1) lookup
-		baseSalary := emp.BaseSalary
+		// a partial month prorates the pay, but not the overtime rate or the BPJS wage base
+		baseSalary := prorate(emp.BaseSalary, worked, daysInMonth)
 		totalLateMinutes := attendanceMap[emp.ID]
 		reimburseAmount := reimburseMap[emp.UserID]
 
@@ -167,7 +173,7 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 
 		// calculate overtime nominal
 		// hourly wage = 1/173 * base salary
-		hourlyWage := baseSalary / 173
+		hourlyWage := emp.BaseSalary / 173
 		totalOvertimeMinutes := overtimeMap[emp.ID]
 		overtimeAmount := 0.0
 
@@ -187,7 +193,7 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		var bpjsEmployeeTotal float64
 		var bpjsComponents []bpjs.BPJSComponent
 		if s.bpjsProv != nil {
-			bpjsComponents, err = s.bpjsProv.CalculateAll(ctx, baseSalary, rateDate)
+			bpjsComponents, err = s.bpjsProv.CalculateAll(ctx, emp.BaseSalary, rateDate)
 			if err != nil {
 				return nil, fmt.Errorf("failed to calculate BPJS for employee %s: %w", emp.FullName, err)
 			}
@@ -234,6 +240,10 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		totalAllowance := baseSalary + reimburseAmount + overtimeAmount + taxRefund
 		totalDeduction := latePenaltyAmount + loanAmount + taxDeduction + bpjsEmployeeTotal
 		netSalary := totalAllowance - totalDeduction
+		if netSalary < 0 {
+			warnings = append(warnings, fmt.Sprintf("%s has a negative net salary for %s, because the deductions exceed the pay",
+				emp.FullName, monthName(req.Year, req.Month)))
+		}
 
 		// construct object
 		companyID := utils.GetCompanyIDFromCtx(ctx)
@@ -256,9 +266,13 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 			Details: []PayrollDetail{},
 		}
 
+		baseSalaryTitle := "Base Salary"
+		if worked < daysInMonth {
+			baseSalaryTitle = fmt.Sprintf("Base Salary (%d/%d hari)", worked, daysInMonth)
+		}
 		payroll.Details = append(payroll.Details, PayrollDetail{
 			CompanyID: companyID,
-			Title:     "Base Salary",
+			Title:     baseSalaryTitle,
 			Type:      constants.DetailTypeAllowance,
 			Amount:    baseSalary,
 		})

@@ -39,8 +39,8 @@ type service struct {
 	email              EmailProvider
 }
 
-// ErrInvalidLastWorkingDate means the submitted date is not a YYYY-MM-DD date.
-var ErrInvalidLastWorkingDate = errors.New("last_working_date must be a YYYY-MM-DD date")
+// ErrInvalidEmploymentDate means the join date or last working date cannot be used.
+var ErrInvalidEmploymentDate = errors.New("invalid employment date")
 
 func NewService(repo Repository, bcrypt Hasher, storage StorageProvider, cache CacheProvider, leaveGenerator LeaveBalanceGenerator, transactionManager infrastructure.TransactionManager, subscription SubscriptionProvider, email EmailProvider) Service {
 	return &service{repo, bcrypt, storage, cache, leaveGenerator, transactionManager, subscription, email}
@@ -207,12 +207,6 @@ func (s *service) GetAllEmployees(ctx context.Context, page, limit int, search s
 				baseSalary = u.Employee.BaseSalary
 			}
 
-			var lastWorkingDate *string
-			if u.Employee.LastWorkingDate != nil {
-				formatted := u.Employee.LastWorkingDate.Format(time.DateOnly)
-				lastWorkingDate = &formatted
-			}
-
 			list = append(list, EmployeeListResponse{
 				ID:              u.Employee.ID,
 				FullName:        u.Employee.FullName,
@@ -228,13 +222,34 @@ func (s *service) GetAllEmployees(ctx context.Context, page, limit int, search s
 				Position:        u.Employee.Position,
 				MaritalStatus:   string(u.Employee.MaritalStatus),
 				DependentsCount: u.Employee.DependentsCount,
-				LastWorkingDate: lastWorkingDate,
+				JoinDate:        formatDate(u.Employee.JoinDate),
+				LastWorkingDate: formatDate(u.Employee.LastWorkingDate),
 			})
 		}
 	}
 
 	meta := response.NewMetaOffset(page, limit, total)
 	return list, meta, nil
+}
+
+func formatDate(date *time.Time) *string {
+	if date == nil {
+		return nil
+	}
+	formatted := date.Format(time.DateOnly)
+	return &formatted
+}
+
+// parseEmploymentDate reads a YYYY-MM-DD date. An empty value means no date.
+func parseEmploymentDate(field, value string) (*time.Time, error) {
+	if value == "" {
+		return nil, nil
+	}
+	date, err := time.ParseInLocation(time.DateOnly, value, time.Local)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s must be a YYYY-MM-DD date", ErrInvalidEmploymentDate, field)
+	}
+	return &date, nil
 }
 
 func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest) (*CreateEmployeeResponse, error) {
@@ -248,9 +263,14 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 		}
 	}
 
+	joinDate, err := parseEmploymentDate("join_date", req.JoinDate)
+	if err != nil {
+		return nil, err
+	}
+
 	var generatedUsername string
 
-	err := s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
+	err = s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		generatedUsername = utils.GenerateUsername(req.FullName)
 
 		plainPassword := config.GenerateRandomPassword(12)
@@ -286,6 +306,7 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 			BaseSalary:   req.BaseSalary,
 			Email:        req.Email,
 			Position:     req.Position,
+			JoinDate:     joinDate,
 		}
 
 		if req.MaritalStatus != "" {
@@ -362,15 +383,18 @@ func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmploy
 	if req.DependentsCount != nil {
 		emp.DependentsCount = *req.DependentsCount
 	}
-	if req.LastWorkingDate != nil {
-		emp.LastWorkingDate = nil
-		if *req.LastWorkingDate != "" {
-			date, err := time.ParseInLocation(time.DateOnly, *req.LastWorkingDate, time.Local)
-			if err != nil {
-				return ErrInvalidLastWorkingDate
-			}
-			emp.LastWorkingDate = &date
+	if req.JoinDate != nil {
+		if emp.JoinDate, err = parseEmploymentDate("join_date", *req.JoinDate); err != nil {
+			return err
 		}
+	}
+	if req.LastWorkingDate != nil {
+		if emp.LastWorkingDate, err = parseEmploymentDate("last_working_date", *req.LastWorkingDate); err != nil {
+			return err
+		}
+	}
+	if emp.JoinDate != nil && emp.LastWorkingDate != nil && emp.LastWorkingDate.Before(*emp.JoinDate) {
+		return fmt.Errorf("%w: the last working date is before the join date", ErrInvalidEmploymentDate)
 	}
 
 	if err := s.repo.UpdateEmployee(ctx, emp); err != nil {

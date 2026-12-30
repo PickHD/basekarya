@@ -57,6 +57,7 @@ type EmployeeListResponse struct {
 	Position        string  `json:"position"`
 	MaritalStatus   string  `json:"marital_status"`
 	DependentsCount int     `json:"dependents_count"`
+	JoinDate        *string `json:"join_date"`
 	LastWorkingDate *string `json:"last_working_date"`
 }
 
@@ -71,6 +72,8 @@ type CreateEmployeeRequest struct {
 	Position        string  `json:"position" validate:"required,min=3,max=100"`
 	MaritalStatus   string  `json:"marital_status" validate:"oneof=TK K"`
 	DependentsCount *int    `json:"dependents_count" validate:"omitempty,min=0,max=3"`
+	// JoinDate is an optional YYYY-MM-DD date.
+	JoinDate string `json:"join_date"`
 }
 
 type CreateEmployeeResponse struct {
@@ -88,6 +91,7 @@ type UpdateEmployeeRequest struct {
 	Position        string  `json:"position" validate:"omitempty,min=3,max=100"`
 	MaritalStatus   *string `json:"marital_status" validate:"omitempty,oneof=TK K"`
 	DependentsCount *int    `json:"dependents_count" validate:"omitempty,min=0,max=3"`
-	// LastWorkingDate is a YYYY-MM-DD date. An empty string clears it.
+	// JoinDate and LastWorkingDate are YYYY-MM-DD dates. An empty string clears them.
+	JoinDate        *string `json:"join_date"`
 	LastWorkingDate *string `json:"last_working_date"`
 }

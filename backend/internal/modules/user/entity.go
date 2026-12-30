@@ -47,6 +47,9 @@ type Employee struct {
 	DependentsCount  int                     `gorm:"type:tinyint;default:0" json:"dependents_count"`
 	Email            string                  `gorm:"type:varchar(255)" json:"email"`
 
+	// JoinDate is the first working day. Payroll starts in that month and prorates its salary.
+	// Without it, the employee is taken to have worked since before the first payroll.
+	JoinDate *time.Time `gorm:"type:date" json:"join_date"`
 	// LastWorkingDate is set when the employee leaves. Payroll settles their PPh 21 in that
 	// month and leaves them out afterwards.
 	LastWorkingDate *time.Time `gorm:"type:date" json:"last_working_date"`

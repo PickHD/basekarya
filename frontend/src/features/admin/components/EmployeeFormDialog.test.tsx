@@ -25,6 +25,7 @@ const employee: Employee = {
   position: "Staff",
   marital_status: "TK",
   dependents_count: 0,
+  join_date: "2026-08-10",
   last_working_date: "2026-08-31",
 };
 
@@ -63,5 +64,43 @@ describe("EmployeeFormDialog last working date", () => {
     renderDialog(null);
 
     expect(screen.queryByLabelText("Last Working Date")).not.toBeInTheDocument();
+  });
+});
+
+describe("EmployeeFormDialog join date", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { data: [] } });
+  });
+
+  it.each([
+    ["changed", "2026-08-05"],
+    ["cleared", ""],
+  ])("should send the %s date", async (_name, value) => {
+    const onSubmit = renderDialog(employee);
+    const input = screen.getByLabelText("Join Date");
+    expect(input).toHaveValue("2026-08-10");
+
+    fireEvent.change(input, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ join_date: value, last_working_date: "2026-08-31" });
+  });
+
+  it("should start empty on a new employee", () => {
+    renderDialog(null);
+
+    expect(screen.getByLabelText("Join Date")).toHaveValue("");
+  });
+
+  it("should reject a last working date before it", async () => {
+    const onSubmit = renderDialog(employee);
+
+    fireEvent.change(screen.getByLabelText("Last Working Date"), { target: { value: "2026-08-09" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("Last working date is before the join date")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
