@@ -21,7 +21,7 @@ import (
 
 const otpEmail = "siti@example.com"
 
-type sentMail struct{ to, code string }
+type sentMail struct{ to, code, body string }
 
 type otpFixture struct {
 	svc   Service
@@ -42,16 +42,19 @@ func newOTPFixture(t *testing.T) otpFixture {
 	mailer := new(testutil.MockEmailProvider)
 	digits := regexp.MustCompile(`<strong>(\d{6})</strong>`)
 	mailer.On("Send", mock.Anything, mock.Anything, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
-		f.mails <- sentMail{args.String(0), digits.FindStringSubmatch(args.String(2))[1]}
+		f.mails <- sentMail{args.String(0), digits.FindStringSubmatch(args.String(2))[1], args.String(2)}
 	})
 	f.svc = NewService(f.users, hasher, nil, &infrastructure.RedisClientProvider{Client: client}, mailer, nil, nil, nil)
 	return f
 }
 
 func (f otpFixture) withAccount(email string, active bool) otpFixture {
-	f.users.On("FindEmployeeByEmail", mock.Anything, mock.Anything).
-		Return(&user.Employee{ID: 1, Email: email, User: user.User{ID: 1, IsActive: active}}, nil)
-	f.users.On("UpdatePasswordByEmail", mock.Anything, mock.Anything, "new-hash").Return(nil)
+	return f.withUser(&user.User{ID: 7, Username: "siti_x1y2z3", IsActive: active, Employee: &user.Employee{Email: email}})
+}
+
+func (f otpFixture) withUser(u *user.User) otpFixture {
+	f.users.On("FindByEmail", mock.Anything, mock.Anything).Return(u, nil)
+	f.users.On("UpdatePassword", mock.Anything, u.ID, "new-hash").Return(nil)
 	return f
 }
 
@@ -111,10 +114,43 @@ func TestOTP_VerifyThenReset(t *testing.T) {
 
 	assert.True(t, f.verify(t, " Siti@Example.com ", code), "case and spaces do not matter")
 	require.NoError(t, f.reset(otpEmail, code))
-	f.users.AssertCalled(t, "UpdatePasswordByEmail", mock.Anything, otpEmail, "new-hash")
+	f.users.AssertCalled(t, "UpdatePassword", mock.Anything, uint(7), "new-hash")
 
 	require.Error(t, f.reset(otpEmail, code), "a code works once")
-	f.users.AssertNumberOfCalls(t, "UpdatePasswordByEmail", 1)
+	f.users.AssertNumberOfCalls(t, "UpdatePassword", 1)
+}
+
+// Company admins have no employee record.
+func TestOTP_CompanyAdmin(t *testing.T) {
+	email := otpEmail
+	f := newOTPFixture(t).withUser(&user.User{ID: 9, Username: "siti_x1y2z3", IsActive: true, Email: &email})
+
+	require.NoError(t, f.request(otpEmail))
+	mail := f.mail(t)
+	assert.Equal(t, otpEmail, mail.to)
+
+	require.NoError(t, f.reset(otpEmail, mail.code))
+	f.users.AssertCalled(t, "UpdatePassword", mock.Anything, uint(9), "new-hash")
+}
+
+// Usernames are generated, and signing in requires them.
+func TestOTP_MailNamesTheUsername(t *testing.T) {
+	f := newOTPFixture(t).withUser(&user.User{ID: 7, Username: "<b>_x1y2z3", IsActive: true, Employee: &user.Employee{Email: otpEmail}})
+
+	require.NoError(t, f.request(otpEmail))
+
+	assert.Contains(t, f.mail(t).body, "&lt;b&gt;_x1y2z3")
+}
+
+func TestOTP_AccountDeactivatedAfterTheRequest(t *testing.T) {
+	account := &user.User{ID: 7, IsActive: true, Employee: &user.Employee{Email: otpEmail}}
+	f := newOTPFixture(t).withUser(account)
+	code := f.requestCode(t)
+
+	account.IsActive = false
+
+	require.Error(t, f.reset(otpEmail, code))
+	f.users.AssertNotCalled(t, "UpdatePassword", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestOTP_BelongsToOneEmail(t *testing.T) {
@@ -123,7 +159,7 @@ func TestOTP_BelongsToOneEmail(t *testing.T) {
 
 	assert.False(t, f.verify(t, "budi@example.com", code))
 	require.Error(t, f.reset("budi@example.com", code))
-	f.users.AssertNotCalled(t, "UpdatePasswordByEmail", mock.Anything, mock.Anything, mock.Anything)
+	f.users.AssertNotCalled(t, "UpdatePassword", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestOTP_Expires(t *testing.T) {
@@ -187,7 +223,7 @@ func TestOTP_RequestLimits(t *testing.T) {
 	accounts := map[string]func(otpFixture) otpFixture{
 		"registered": func(f otpFixture) otpFixture { return f.withAccount(otpEmail, true) },
 		"unknown": func(f otpFixture) otpFixture {
-			f.users.On("FindEmployeeByEmail", mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound)
+			f.users.On("FindByEmail", mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound)
 			return f
 		},
 	}
@@ -248,6 +284,6 @@ func TestOTP_StorageFailuresAreErrors(t *testing.T) {
 	require.Error(t, f.reset(otpEmail, "123456"))
 
 	broken := newOTPFixture(t)
-	broken.users.On("FindEmployeeByEmail", mock.Anything, mock.Anything).Return(nil, errors.New("db down"))
+	broken.users.On("FindByEmail", mock.Anything, mock.Anything).Return(nil, errors.New("db down"))
 	require.Error(t, broken.request(otpEmail))
 }

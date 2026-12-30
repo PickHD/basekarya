@@ -5,9 +5,12 @@ import (
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/internal/modules/user"
 	"basekarya-backend/pkg/constants"
+	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/utils"
 	"context"
 	"errors"
+
+	"gorm.io/gorm"
 )
 
 // ErrAccountInactive means the credentials are right, but the account may not be used.
@@ -83,9 +86,14 @@ func (s *service) Login(ctx context.Context, username, password string) (*LoginR
 }
 
 func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyRequest) (*RegisterCompanyResponse, error) {
-	existing, _ := s.user.FindByUsername(ctx, req.AdminEmail)
-	if existing != nil && existing.ID != 0 {
+	adminEmail := normalizeEmail(req.AdminEmail)
+	_, err := s.user.FindByEmail(ctx, adminEmail)
+	if err == nil {
 		return nil, errors.New("email already registered")
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		logger.Errorw("failed to check email: ", err)
+		return nil, errors.New("failed to check email")
 	}
 
 	planID, err := s.company.FindPlanIDBySlug(ctx, req.PlanSlug)
@@ -145,6 +153,7 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 
 	newUser := &user.User{
 		Username:           utils.GenerateUsername(req.AdminName),
+		Email:              &adminEmail,
 		PasswordHash:       hashPass,
 		RoleID:             superadminRole.ID,
 		CompanyID:          newCompany.ID,
