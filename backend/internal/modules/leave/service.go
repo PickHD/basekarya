@@ -373,17 +373,25 @@ func (s *service) GenerateAnnualBalance(ctx context.Context) error {
 
 		var newBalances []LeaveBalance
 
+		// This runs from the scheduler without a tenant in the context, so the
+		// company has to come from the employee itself.
 		for _, emp := range employees {
 			for _, lt := range leaveTypes {
+				if lt.CompanyID != emp.CompanyID {
+					continue
+				}
+
 				var count int64
-				tx.Model(&LeaveBalance{}).
+				if err := tx.Model(&LeaveBalance{}).
 					Where("employee_id = ? AND leave_type_id = ? AND year = ?", emp.ID, lt.ID, currentYear).
-					Count(&count)
+					Count(&count).Error; err != nil {
+					return err
+				}
 
 				if count == 0 {
-				newBalances = append(newBalances, LeaveBalance{
-					CompanyID:    utils.GetCompanyIDFromCtx(ctx),
-					EmployeeID:  emp.ID,
+					newBalances = append(newBalances, LeaveBalance{
+						CompanyID:   emp.CompanyID,
+						EmployeeID:  emp.ID,
 						LeaveTypeID: lt.ID,
 						Year:        currentYear,
 						QuotaTotal:  lt.DefaultQuota,

@@ -2,6 +2,7 @@ package subscription
 
 import (
 	"basekarya-backend/internal/modules/company"
+	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"context"
@@ -75,11 +76,14 @@ func (s *service) RequestUpgrade(ctx context.Context, req *UpgradeRequest) (*Upg
 		return nil, errors.New("company not found")
 	}
 
-	if comp.SubscriptionPlanID != nil && *comp.SubscriptionPlanID == targetPlan.ID {
+	// Requesting the current plan is how a tenant makes its first payment or
+	// renews, so it is only rejected while the subscription is active.
+	samePlan := comp.SubscriptionPlanID != nil && *comp.SubscriptionPlanID == targetPlan.ID
+	if samePlan && comp.SubscriptionStatus == constants.SubStatusActive {
 		return nil, errors.New("already on this plan")
 	}
 
-	if comp.SubscriptionPlanID != nil {
+	if comp.SubscriptionPlanID != nil && !samePlan {
 		currentPlan, _ := s.repo.FindPlanByID(ctx, *comp.SubscriptionPlanID)
 		if currentPlan != nil && currentPlan.PriceMonthly >= targetPlan.PriceMonthly {
 			return nil, errors.New("can only upgrade to a higher plan")
@@ -128,6 +132,7 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 		return errors.New("request already reviewed")
 	}
 
+	var approval *planApproval
 	if req.Status == constants.SubReqStatusApproved {
 		if proofPayment == nil {
 			return errors.New("proof of payment is required")
@@ -139,6 +144,11 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 			return fmt.Errorf("failed to upload proof of payment: %w", err)
 		}
 		subReq.ProofPaymentURL = &proofURL
+
+		approval, err = s.preparePlanApproval(ctx, subReq)
+		if err != nil {
+			return err
+		}
 	}
 
 	reviewerID := utils.GetUserIDFromCtx(ctx)
@@ -153,36 +163,80 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 		return fmt.Errorf("failed to update request: %w", err)
 	}
 
-	if req.Status == constants.SubReqStatusApproved {
-		comp, err := s.company.FindByID(ctx, subReq.CompanyID)
-		if err != nil {
-			return errors.New("company not found")
+	if approval != nil {
+		return s.applyPlanApproval(ctx, subReq, approval)
+	}
+
+	return nil
+}
+
+// planApproval holds everything needed to activate a plan, so that a failed
+// lookup is reported before anything is written.
+type planApproval struct {
+	company          *company.Company
+	superadminRoleID uint
+	permissionIDs    []uint
+}
+
+func (s *service) preparePlanApproval(ctx context.Context, subReq *SubscriptionRequest) (*planApproval, error) {
+	comp, err := s.company.FindByID(ctx, subReq.CompanyID)
+	if err != nil {
+		return nil, errors.New("company not found")
+	}
+
+	plan, err := s.repo.FindPlanByID(ctx, subReq.RequestedPlanID)
+	if err != nil {
+		return nil, errors.New("plan not found")
+	}
+
+	permissionIDs, err := s.role.FindPermissionIDsByGroupNames(ctx, buildAllowedGroups(plan.Slug))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get plan permissions: %w", err)
+	}
+	if len(permissionIDs) == 0 {
+		return nil, errors.New("no permissions found for plan")
+	}
+
+	roles, err := s.role.FindRolesByCompanyID(ctx, subReq.CompanyID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get company roles: %w", err)
+	}
+
+	for _, role := range roles {
+		if role.Name == string(constants.UserRoleSuperAdmin) {
+			return &planApproval{company: comp, superadminRoleID: role.ID, permissionIDs: permissionIDs}, nil
 		}
+	}
 
-		comp.SubscriptionPlanID = &subReq.RequestedPlanID
-		comp.SubscriptionStatus = constants.SubStatusActive
-		expiresAt := time.Now().Add(30 * 24 * time.Hour)
-		comp.SubscriptionExpiresAt = &expiresAt
+	return nil, errors.New("superadmin role not found")
+}
 
-		if err := s.company.Update(ctx, comp); err != nil {
-			return fmt.Errorf("failed to update company plan: %w", err)
-		}
+func (s *service) applyPlanApproval(ctx context.Context, subReq *SubscriptionRequest, approval *planApproval) error {
+	comp := approval.company
+	planChanged := comp.SubscriptionPlanID == nil || *comp.SubscriptionPlanID != subReq.RequestedPlanID
+	expiresAt := time.Now().Add(30 * 24 * time.Hour)
 
-		plan, err := s.repo.FindPlanByID(ctx, subReq.RequestedPlanID)
-		if err == nil && plan != nil {
-			allowedGroups := buildAllowedGroups(plan.Slug)
-			permissionIDs, err := s.role.FindPermissionIDsByGroupNames(ctx, allowedGroups)
-			if err == nil && len(permissionIDs) > 0 {
-				roleIDs, _ := s.role.FindRoleIDsByCompanyID(ctx, subReq.CompanyID)
-				for _, roleID := range roleIDs {
-					_ = s.role.AssignPermissions(ctx, roleID, permissionIDs, subReq.CompanyID)
-				}
-			}
-		}
+	comp.SubscriptionPlanID = &subReq.RequestedPlanID
+	comp.SubscriptionStatus = constants.SubStatusActive
+	comp.SubscriptionExpiresAt = &expiresAt
 
-		_ = s.cache.Del(ctx, fmt.Sprintf(constants.SUBSCRIPTION_FEATURES_CACHE_KEY, subReq.CompanyID))
-		_ = s.cache.Del(ctx, fmt.Sprintf(constants.COMPANY_PROFILE_CACHE_KEY, subReq.CompanyID))
+	if err := s.company.Update(ctx, comp); err != nil {
+		return fmt.Errorf("failed to update company plan: %w", err)
+	}
 
+	_ = s.cache.Del(ctx, fmt.Sprintf(constants.SUBSCRIPTION_FEATURES_CACHE_KEY, subReq.CompanyID))
+	_ = s.cache.Del(ctx, fmt.Sprintf(constants.COMPANY_PROFILE_CACHE_KEY, subReq.CompanyID))
+
+	// Only the tenant's administrator receives the plan permissions. Access for
+	// every other role is decided by the tenant itself.
+	if err := s.role.AssignPermissions(ctx, approval.superadminRoleID, approval.permissionIDs, subReq.CompanyID); err != nil {
+		return fmt.Errorf("failed to assign plan permissions: %w", err)
+	}
+	for _, key := range rbac.RolePermissionCacheKeys(subReq.CompanyID, approval.superadminRoleID) {
+		_ = s.cache.Del(ctx, key)
+	}
+
+	if planChanged {
 		_ = s.user.ForceResetPasswordByCompanyID(ctx, subReq.CompanyID)
 	}
 

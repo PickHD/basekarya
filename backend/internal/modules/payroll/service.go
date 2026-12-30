@@ -382,7 +382,7 @@ func (s *service) GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf
 		return nil, nil, err
 	}
 
-	company, err := s.company.FindByID(ctx, 1)
+	company, err := s.company.FindByID(ctx, payroll.CompanyID)
 	if err != nil {
 		return nil, nil, err
 	}

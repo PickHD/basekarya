@@ -27,6 +27,20 @@ func NewPlanCacheService(db *gorm.DB, redis *infrastructure.RedisClientProvider)
 }
 
 func (s *PlanCacheService) HasAccess(ctx context.Context, companyID uint, module string) (bool, error) {
+	// The status is always read from the database: a cached plan must not keep
+	// paid modules open after the subscription lapses.
+	var status string
+	err := s.db.WithContext(ctx).Table("companies").
+		Select("subscription_status").
+		Where("id = ?", companyID).
+		Scan(&status).Error
+	if err != nil {
+		return false, fmt.Errorf("failed to query subscription status: %w", err)
+	}
+	if status != constants.SubStatusActive {
+		return moduleInFeatures(constants.PlanModules["free"], module), nil
+	}
+
 	key := fmt.Sprintf(constants.SUBSCRIPTION_FEATURES_CACHE_KEY, companyID)
 
 	featuresJSON, err := s.redis.Get(ctx, key)

@@ -108,7 +108,7 @@ func (s *service) CreateWorkflow(ctx context.Context, req *CreateWorkflowRequest
 
 		// Notify IT and HR users about pending tasks
 		go func() {
-			itUsers, _ := s.user.FindApprovalUsers(context.Background(), constants.UPDATE_ONBOARDING_TASK)
+			itUsers, _ := s.user.FindApprovalUsers(utils.DetachContext(ctx), constants.UPDATE_ONBOARDING_TASK)
 			if len(itUsers) > 0 {
 			_ = s.notification.BlastNotification(
 				utils.DetachContext(ctx),
@@ -303,7 +303,7 @@ func (s *service) UpdateWorkflowTasks(ctx context.Context, workflowID uint, req 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 func (s *service) sendWelcomeEmail(w *OnboardingWorkflow) error {
-	company, err := s.company.FindByID(context.Background(), 1)
+	company, err := s.company.FindByID(context.Background(), w.CompanyID)
 	if err != nil {
 		return err
 	}

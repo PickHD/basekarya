@@ -96,14 +96,6 @@ func (m *mockRepo) FindRolesByCompanyID(ctx context.Context, companyID uint) ([]
 	return args.Get(0).([]Role), args.Error(1)
 }
 
-func (m *mockRepo) FindRoleIDsByCompanyID(ctx context.Context, companyID uint) ([]uint, error) {
-	args := m.Called(ctx, companyID)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).([]uint), args.Error(1)
-}
-
 type mockCacheProvider struct{ mock.Mock }
 
 func (m *mockCacheProvider) Get(ctx context.Context, key string) (string, error) {

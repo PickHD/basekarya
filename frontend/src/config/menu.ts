@@ -59,6 +59,7 @@ export const menuItems: MenuItem[] = [
     permission: [PERMISSIONS.VIEW_OVERTIME, PERMISSIONS.VIEW_SELF_OVERTIME],
     group: "Kehadiran",
     hideForPlatformAdmin: true,
+    requiredModule: "overtime",
   },
 
   {
@@ -76,6 +77,7 @@ export const menuItems: MenuItem[] = [
     permission: [PERMISSIONS.VIEW_LOAN, PERMISSIONS.VIEW_SELF_LOAN],
     group: "Pengajuan",
     hideForPlatformAdmin: true,
+    requiredModule: "loan",
   },
   {
     title: "Asset Management",
@@ -93,6 +95,7 @@ export const menuItems: MenuItem[] = [
     permission: [PERMISSIONS.VIEW_REIMBURSEMENT, PERMISSIONS.VIEW_SELF_REIMBURSEMENT],
     group: "Pengajuan",
     hideForPlatformAdmin: true,
+    requiredModule: "reimbursement",
   },
 
   {

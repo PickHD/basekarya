@@ -51,6 +51,16 @@ func (d SQLiteEnumDialector) DataTypeOf(field *schema.Field) string {
 	return d.Dialector.DataTypeOf(field)
 }
 
+// SavePoint and RollbackTo restore nested transaction support, which is lost
+// when the SQLite dialector is embedded through the gorm.Dialector interface.
+func (d SQLiteEnumDialector) SavePoint(tx *gorm.DB, name string) error {
+	return tx.Exec("SAVEPOINT " + name).Error
+}
+
+func (d SQLiteEnumDialector) RollbackTo(tx *gorm.DB, name string) error {
+	return tx.Exec("ROLLBACK TO SAVEPOINT " + name).Error
+}
+
 func (d SQLiteEnumDialector) Migrator(db *gorm.DB) gorm.Migrator {
 	return sqlite.Migrator{Migrator: migrator.Migrator{Config: migrator.Config{
 		DB:                          db,

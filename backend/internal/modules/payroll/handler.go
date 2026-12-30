@@ -1,10 +1,10 @@
 package payroll
 
 import (
-	"context"
 	"fmt"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
+	"basekarya-backend/pkg/utils"
 	"net/http"
 	"strconv"
 	"time"
@@ -111,9 +111,9 @@ func (h *Handler) BlastPayslipEmail(ctx echo.Context) error {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
 	}
 
+	detachedCtx := utils.DetachContext(ctx.Request().Context())
 	go func(id uint) {
-		ctx := context.Background()
-		err := h.service.BlastPayslipEmail(ctx, id)
+		err := h.service.BlastPayslipEmail(detachedCtx, id)
 		if err != nil {
 			logger.Errorf("Failed to send email for payroll %d: %v", id, err)
 		} else {

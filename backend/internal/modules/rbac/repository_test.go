@@ -242,15 +242,3 @@ func TestRepoRBAC_FindRolesByCompanyID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, roles, 1)
 }
-
-func TestRepoRBAC_FindRoleIDsByCompanyID(t *testing.T) {
-	tdb := setupRBACTestDB(t)
-	repo := NewRepository(tdb.DB)
-	ctx := testutil.CtxWithTenant(1, 1, false)
-
-	seedRBACTestData(t, tdb)
-
-	ids, err := repo.FindRoleIDsByCompanyID(ctx, 1)
-	require.NoError(t, err)
-	assert.Len(t, ids, 1)
-}

@@ -21,7 +21,6 @@ type Repository interface {
 	FindAllPermissionsByGroupNames(ctx context.Context, groupNames []string) ([]Permission, error)
 	AssignPermissions(ctx context.Context, roleID uint, permissionIDs []uint, companyID uint) error
 	FindRolesByCompanyID(ctx context.Context, companyID uint) ([]Role, error)
-	FindRoleIDsByCompanyID(ctx context.Context, companyID uint) ([]uint, error)
 }
 
 type repository struct {
@@ -174,10 +173,4 @@ func (r *repository) FindRolesByCompanyID(ctx context.Context, companyID uint) (
 	var roles []Role
 	err := utils.GetDBFromContext(ctx, r.db).Where("company_id = ?", companyID).Find(&roles).Error
 	return roles, err
-}
-
-func (r *repository) FindRoleIDsByCompanyID(ctx context.Context, companyID uint) ([]uint, error) {
-	var ids []uint
-	err := utils.GetDBFromContext(ctx, r.db).Model(&Role{}).Where("company_id = ?", companyID).Pluck("id", &ids).Error
-	return ids, err
 }

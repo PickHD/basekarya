@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/constants"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
@@ -119,6 +120,36 @@ func TestService_UpdateProfile(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
+		})
+	}
+}
+
+func TestService_GetProfile_PlanModulesFollowSubscriptionStatus(t *testing.T) {
+	planModules := `{"modules":["attendance","leave","payroll"]}`
+	freeModules := `{"modules":["attendance","leave"]}`
+
+	tests := []struct {
+		status string
+		want   string
+	}{
+		{status: constants.SubStatusActive, want: planModules},
+		{status: constants.SubStatusPendingPayment, want: freeModules},
+		{status: constants.SubStatusExpired, want: freeModules},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.status, func(t *testing.T) {
+			svc, repo, cache, _ := newTestCompanyService()
+			cache.On("Get", mock.Anything, mock.Anything).Return("", redis.Nil)
+			cache.On("Set", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			repo.On("FindByID", mock.Anything, uint(1)).Return(&Company{ID: 1, SubscriptionStatus: tt.status}, nil)
+			repo.On("FindPlanByCompanyID", mock.Anything, uint(1)).Return("Basic", 50, planModules, nil)
+
+			resp, err := svc.GetProfile(testutil.CtxWithTenant(1, 1, false))
+
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, resp.PlanModules)
+			assert.Equal(t, "Basic", resp.SubscriptionPlanName)
 		})
 	}
 }

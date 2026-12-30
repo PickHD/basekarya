@@ -5,6 +5,7 @@ import (
 	"mime/multipart"
 
 	"basekarya-backend/internal/modules/company"
+	"basekarya-backend/internal/modules/rbac"
 
 	"github.com/stretchr/testify/mock"
 )
@@ -157,12 +158,12 @@ func (m *mockRole) FindPermissionIDsByGroupNames(ctx context.Context, groupNames
 	return args.Get(0).([]uint), args.Error(1)
 }
 
-func (m *mockRole) FindRoleIDsByCompanyID(ctx context.Context, companyID uint) ([]uint, error) {
+func (m *mockRole) FindRolesByCompanyID(ctx context.Context, companyID uint) ([]rbac.Role, error) {
 	args := m.Called(ctx, companyID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).([]uint), args.Error(1)
+	return args.Get(0).([]rbac.Role), args.Error(1)
 }
 
 func (m *mockRole) AssignPermissions(ctx context.Context, roleID uint, permissionIDs []uint, companyID uint) error {

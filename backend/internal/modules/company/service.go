@@ -30,6 +30,16 @@ func NewService(repo Repository, cache CacheProvider, storage StorageProvider) S
 func (s *service) buildProfileResponse(ctx context.Context, data *Company) (*CompanyProfileResponse, error) {
 	planName, maxEmployees, planModules, _ := s.repo.FindPlanByCompanyID(ctx, data.ID)
 
+	// Report the modules the tenant can actually use, matching
+	// subscription.PlanCacheService.HasAccess.
+	if data.SubscriptionStatus != constants.SubStatusActive {
+		freeModules, err := json.Marshal(map[string][]string{"modules": constants.PlanModules["free"]})
+		if err != nil {
+			return nil, err
+		}
+		planModules = string(freeModules)
+	}
+
 	var expiresAt string
 	if data.SubscriptionExpiresAt != nil {
 		expiresAt = data.SubscriptionExpiresAt.Format("2006-01-02")
