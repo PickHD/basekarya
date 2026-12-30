@@ -530,7 +530,7 @@ func TestService_GetAssignmentDetail(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, repo, _, _, _, _ := newTestAssetService()
 			tt.setupMocks(repo)
-			resp, err := svc.GetAssignmentDetail(ctx, tt.id)
+			resp, err := svc.GetAssignmentDetail(ctx, tt.id, 0)
 			if tt.wantErr {
 				require.Error(t, err)
 				assert.Equal(t, tt.errMsg, err.Error())

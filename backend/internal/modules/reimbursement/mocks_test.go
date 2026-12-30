@@ -97,8 +97,8 @@ func (m *mockService) Create(ctx context.Context, req *ReimbursementRequest) err
 	return m.Called(ctx, req).Error(0)
 }
 
-func (m *mockService) GetReimburseDetail(ctx context.Context, id uint) (*ReimbursementDetailResponse, error) {
-	args := m.Called(ctx, id)
+func (m *mockService) GetReimburseDetail(ctx context.Context, id, ownerID uint) (*ReimbursementDetailResponse, error) {
+	args := m.Called(ctx, id, ownerID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

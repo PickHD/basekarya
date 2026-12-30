@@ -56,6 +56,11 @@ func (s *service) Upsert(ctx context.Context, req *UpsertContractRequest) error 
 		end = &e
 	}
 
+	// The upsert is keyed on the employee alone, so an employee of another company must not reach it
+	if _, err := s.user.FindEmployeeByID(ctx, req.EmployeeID); err != nil {
+		return errors.New("employee not found")
+	}
+
 	// Fetch existing to see if endDate changed
 	existing, _ := s.repo.FindByEmployeeID(ctx, req.EmployeeID)
 

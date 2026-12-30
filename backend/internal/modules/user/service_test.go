@@ -635,6 +635,7 @@ func TestService_UpdateEmployee(t *testing.T) {
 					ID: 1, FullName: "John Doe", Position: "Developer", UserID: 10,
 					User: User{ID: 10, RoleID: 1},
 				}, nil)
+				repo.On("FindRoleByID", mock.Anything, uint(2)).Return(&rbac.Role{ID: 2}, nil)
 				repo.On("UpdateEmployee", mock.Anything, mock.AnythingOfType("*user.Employee")).Return(nil)
 				repo.On("UpdateUser", mock.Anything, mock.AnythingOfType("*user.User")).Return(nil)
 				cache.On("Del", mock.Anything, "user:10").Return(nil)
@@ -881,4 +882,20 @@ func TestService_CreateEmployee_JoinDate(t *testing.T) {
 	_, repo, err := create("16/11/2026")
 	require.ErrorIs(t, err, ErrInvalidEmploymentDate)
 	repo.AssertNotCalled(t, "CreateUser", mock.Anything, mock.Anything)
+}
+
+// A role of another company would hand its permissions to the employee.
+func TestService_UpdateEmployee_UnknownRole(t *testing.T) {
+	svc, repo, _, _, cache, _, _, _, _ := newTestUserService()
+	repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(&Employee{ID: 1, UserID: 10, User: User{ID: 10, RoleID: 1}}, nil)
+	repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+	repo.On("UpdateEmployee", mock.Anything, mock.Anything).Return(nil)
+	repo.On("UpdateUser", mock.Anything, mock.Anything).Return(nil)
+	cache.On("Del", mock.Anything, mock.Anything).Return(nil)
+
+	err := svc.UpdateEmployee(testutil.CtxWithTenant(1, 1, false), 1, &UpdateEmployeeRequest{RoleID: 99})
+
+	require.EqualError(t, err, "role not found")
+	repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
+	repo.AssertNotCalled(t, "UpdateUser", mock.Anything, mock.Anything)
 }

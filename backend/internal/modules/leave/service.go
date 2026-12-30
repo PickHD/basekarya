@@ -13,13 +13,16 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type Service interface {
 	Apply(ctx context.Context, req *ApplyRequest) error
 	RequestAction(ctx context.Context, req *LeaveActionRequest) error
 	GetList(ctx context.Context, filter *LeaveFilter) ([]LeaveRequestListResponse, *response.Meta, error)
-	GetDetail(ctx context.Context, id uint) (*LeaveRequestDetailResponse, error)
+	// GetDetail finds only records of ownerID, unless it is 0.
+	GetDetail(ctx context.Context, id, ownerID uint) (*LeaveRequestDetailResponse, error)
 	GenerateInitialBalance(ctx context.Context, employeeID uint) error
 	GenerateAnnualBalance(ctx context.Context) error
 	Export(ctx context.Context, filter *LeaveFilter) ([]byte, error)
@@ -277,7 +280,7 @@ func (s *service) GetList(ctx context.Context, filter *LeaveFilter) ([]LeaveRequ
 	return list, meta, nil
 }
 
-func (s *service) GetDetail(ctx context.Context, id uint) (*LeaveRequestDetailResponse, error) {
+func (s *service) GetDetail(ctx context.Context, id, ownerID uint) (*LeaveRequestDetailResponse, error) {
 	empName := "-"
 	empNik := "-"
 	leaveTypeResp := &master.LookupLeaveTypeResponse{}
@@ -285,6 +288,9 @@ func (s *service) GetDetail(ctx context.Context, id uint) (*LeaveRequestDetailRe
 	detail, err := s.repo.FindRequestByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID != 0 && detail.UserID != ownerID {
+		return nil, gorm.ErrRecordNotFound
 	}
 
 	if detail.Employee != nil {

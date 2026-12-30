@@ -11,11 +11,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"gorm.io/gorm"
 )
 
 type Service interface {
 	Create(ctx context.Context, req *ReimbursementRequest) error
-	GetReimburseDetail(ctx context.Context, id uint) (*ReimbursementDetailResponse, error)
+	// GetReimburseDetail finds only records of ownerID, unless it is 0.
+	GetReimburseDetail(ctx context.Context, id, ownerID uint) (*ReimbursementDetailResponse, error)
 	GetReimbursements(ctx context.Context, filter ReimbursementFilter) ([]ReimbursementListResponse, *response.Meta, error)
 	ProcessAction(ctx context.Context, req *ActionRequest) error
 	Export(ctx context.Context, filter ReimbursementFilter) ([]byte, error)
@@ -92,10 +95,13 @@ func (s *service) Create(ctx context.Context, req *ReimbursementRequest) error {
 	})
 }
 
-func (s *service) GetReimburseDetail(ctx context.Context, id uint) (*ReimbursementDetailResponse, error) {
+func (s *service) GetReimburseDetail(ctx context.Context, id, ownerID uint) (*ReimbursementDetailResponse, error) {
 	detail, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID != 0 && detail.UserID != ownerID {
+		return nil, gorm.ErrRecordNotFound
 	}
 
 	if detail.User.ID == 0 {

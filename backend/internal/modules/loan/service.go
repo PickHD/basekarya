@@ -14,7 +14,8 @@ import (
 
 type Service interface {
 	Create(ctx context.Context, req *LoanRequest) error
-	GetLoanDetail(ctx context.Context, id uint) (*LoanDetailResponse, error)
+	// GetLoanDetail finds only records of ownerID, unless it is 0.
+	GetLoanDetail(ctx context.Context, id, ownerID uint) (*LoanDetailResponse, error)
 	GetLoans(ctx context.Context, filter LoanFilter) ([]LoanListResponse, *response.Meta, error)
 	ProcessAction(ctx context.Context, req *ActionRequest) error
 	Export(ctx context.Context, filter LoanFilter) ([]byte, error)
@@ -87,10 +88,13 @@ func (s *service) Create(ctx context.Context, req *LoanRequest) error {
 	})
 }
 
-func (s *service) GetLoanDetail(ctx context.Context, id uint) (*LoanDetailResponse, error) {
+func (s *service) GetLoanDetail(ctx context.Context, id, ownerID uint) (*LoanDetailResponse, error) {
 	detail, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID != 0 && detail.UserID != ownerID {
+		return nil, gorm.ErrRecordNotFound
 	}
 
 	if detail.User.ID == 0 && detail.Employee.ID == 0 {

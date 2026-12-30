@@ -8,11 +8,14 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type Service interface {
 	Create(ctx context.Context, req *OvertimeRequest) error
-	GetDetail(ctx context.Context, id uint) (*OvertimeDetailResponse, error)
+	// GetDetail finds only records of ownerID, unless it is 0.
+	GetDetail(ctx context.Context, id, ownerID uint) (*OvertimeDetailResponse, error)
 	GetList(ctx context.Context, filter OvertimeFilter) ([]OvertimeListResponse, *response.Meta, error)
 	ProcessAction(ctx context.Context, req *ActionRequest) error
 	Export(ctx context.Context, filter OvertimeFilter) ([]byte, error)
@@ -95,10 +98,13 @@ func (s *service) Create(ctx context.Context, req *OvertimeRequest) error {
 	})
 }
 
-func (s *service) GetDetail(ctx context.Context, id uint) (*OvertimeDetailResponse, error) {
+func (s *service) GetDetail(ctx context.Context, id, ownerID uint) (*OvertimeDetailResponse, error) {
 	detail, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID != 0 && detail.UserID != ownerID {
+		return nil, gorm.ErrRecordNotFound
 	}
 
 	if detail.User.ID == 0 && detail.Employee.ID == 0 {

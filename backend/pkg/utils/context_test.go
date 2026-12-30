@@ -192,3 +192,23 @@ func containsSubstring(s, sub string) bool {
 	}
 	return false
 }
+
+func TestOwnRecordsOnly(t *testing.T) {
+	tests := []struct {
+		name   string
+		claims infrastructure.MyClaims
+		want   uint
+	}{
+		{"no permission", infrastructure.MyClaims{UserID: 5}, 5},
+		{"other permission", infrastructure.MyClaims{UserID: 5, Permissions: []string{"VIEW_SELF_LOAN"}}, 5},
+		{"one of the permissions", infrastructure.MyClaims{UserID: 5, Permissions: []string{"APPROVAL_LOAN"}}, 0},
+		{"platform admin", infrastructure.MyClaims{UserID: 5, IsPlatformAdmin: true}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := OwnRecordsOnly(&tt.claims, "VIEW_LOAN", "APPROVAL_LOAN"); got != tt.want {
+				t.Errorf("expected %d, got %d", tt.want, got)
+			}
+		})
+	}
+}

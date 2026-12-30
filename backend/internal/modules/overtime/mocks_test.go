@@ -115,8 +115,8 @@ func (m *mockService) Create(ctx context.Context, req *OvertimeRequest) error {
 	return m.Called(ctx, req).Error(0)
 }
 
-func (m *mockService) GetDetail(ctx context.Context, id uint) (*OvertimeDetailResponse, error) {
-	args := m.Called(ctx, id)
+func (m *mockService) GetDetail(ctx context.Context, id, ownerID uint) (*OvertimeDetailResponse, error) {
+	args := m.Called(ctx, id, ownerID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

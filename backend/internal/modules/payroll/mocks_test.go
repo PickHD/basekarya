@@ -208,8 +208,8 @@ func (m *mockService) GetDetail(ctx context.Context, id uint) (*PayrollDetailRes
 	return args.Get(0).(*PayrollDetailResponse), args.Error(1)
 }
 
-func (m *mockService) GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf, *Payroll, error) {
-	args := m.Called(ctx, id)
+func (m *mockService) GeneratePayslipPDF(ctx context.Context, id, ownerID uint) (*gopdf.GoPdf, *Payroll, error) {
+	args := m.Called(ctx, id, ownerID)
 	if args.Get(0) == nil {
 		return nil, nil, args.Error(2)
 	}

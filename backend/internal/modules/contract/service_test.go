@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func newTestContractService() (Service, *mockRepo, *mockStorageProvider, *mockNotificationProvider, *mockUserProvider, *mockExcel) {
@@ -131,7 +132,8 @@ func TestService_Upsert(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, repo, storage, _, _, _ := newTestContractService()
+			svc, repo, storage, _, userProv, _ := newTestContractService()
+			userProv.On("FindEmployeeByID", mock.Anything, uint(1)).Return(&user.Employee{ID: 1}, nil)
 			tt.setupMocks(repo, storage)
 
 			err := svc.Upsert(ctx, tt.req)
@@ -471,4 +473,19 @@ func TestService_CheckExpiringContracts(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Contracts are unique per employee, so the upsert would overwrite the contract of another company.
+func TestService_Upsert_EmployeeOfAnotherCompany(t *testing.T) {
+	svc, repo, _, _, userProv, _ := newTestContractService()
+	userProv.On("FindEmployeeByID", mock.Anything, uint(9)).Return(&user.Employee{}, gorm.ErrRecordNotFound)
+	repo.On("FindByEmployeeID", mock.Anything, uint(9)).Return(nil, gorm.ErrRecordNotFound)
+	repo.On("Upsert", mock.Anything, mock.Anything).Return(nil)
+
+	err := svc.Upsert(testutil.CtxWithTenant(1, 1, false), &UpsertContractRequest{
+		EmployeeID: 9, ContractType: constants.ContractTypePKWTT, StartDate: "2026-01-01",
+	})
+
+	require.EqualError(t, err, "employee not found")
+	repo.AssertNotCalled(t, "Upsert", mock.Anything, mock.Anything)
 }

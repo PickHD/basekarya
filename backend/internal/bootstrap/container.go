@@ -166,7 +166,7 @@ func NewContainer() (*Container, error) {
 	taxHandler := tax.NewHandler(taxSvc)
 	bpjsHandler := bpjs.NewHandler(bpjsSvc)
 
-	authMiddleware := middleware.NewAuthMiddleware(jwt)
+	authMiddleware := middleware.NewAuthMiddleware(jwt, userRepo)
 	rateLimiterMiddleware := middleware.NewRateLimiterMiddleware()
 	subscriptionMiddleware := subscriptionMW
 

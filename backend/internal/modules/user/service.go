@@ -356,6 +356,12 @@ func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmploy
 		return errors.New("employee not found")
 	}
 
+	if req.RoleID > 0 {
+		if _, err := s.repo.FindRoleByID(ctx, req.RoleID); err != nil {
+			return errors.New("role not found")
+		}
+	}
+
 	if req.FullName != "" {
 		emp.FullName = req.FullName
 	}

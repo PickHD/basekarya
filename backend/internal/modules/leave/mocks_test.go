@@ -138,8 +138,8 @@ func (m *mockService) GetList(ctx context.Context, filter *LeaveFilter) ([]Leave
 	return args.Get(0).([]LeaveRequestListResponse), meta, args.Error(2)
 }
 
-func (m *mockService) GetDetail(ctx context.Context, id uint) (*LeaveRequestDetailResponse, error) {
-	args := m.Called(ctx, id)
+func (m *mockService) GetDetail(ctx context.Context, id, ownerID uint) (*LeaveRequestDetailResponse, error) {
+	args := m.Called(ctx, id, ownerID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

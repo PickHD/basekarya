@@ -3,6 +3,8 @@ package contract
 import (
 	"context"
 	"io"
+
+	"basekarya-backend/internal/modules/user"
 )
 
 type NotificationProvider interface {
@@ -19,6 +21,7 @@ type NotificationProvider interface {
 }
 
 type UserProvider interface {
+	FindEmployeeByID(ctx context.Context, id uint) (*user.Employee, error)
 	FindApprovalUsers(ctx context.Context, permissionApprovalName string) ([]uint, error)
 }
 

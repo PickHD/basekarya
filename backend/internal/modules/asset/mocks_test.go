@@ -198,8 +198,8 @@ func (m *mockService) CreateAssignment(ctx context.Context, req *CreateAssetAssi
 	return m.Called(ctx, req).Error(0)
 }
 
-func (m *mockService) GetAssignmentDetail(ctx context.Context, id uint) (*AssetAssignmentDetailResponse, error) {
-	args := m.Called(ctx, id)
+func (m *mockService) GetAssignmentDetail(ctx context.Context, id, ownerID uint) (*AssetAssignmentDetailResponse, error) {
+	args := m.Called(ctx, id, ownerID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

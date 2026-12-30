@@ -243,7 +243,7 @@ func TestService_GetLoanDetail(t *testing.T) {
 			svc, repo, _, _, _, _ := newTestLoanService()
 			tt.setupMocks(repo)
 
-			resp, err := svc.GetLoanDetail(ctx, tt.id)
+			resp, err := svc.GetLoanDetail(ctx, tt.id, 0)
 
 			if tt.wantErr {
 				require.Error(t, err)

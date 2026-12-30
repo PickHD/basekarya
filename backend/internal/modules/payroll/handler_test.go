@@ -12,6 +12,7 @@ import (
 	"basekarya-backend/internal/modules/bpjs"
 	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 
 	"github.com/stretchr/testify/assert"
@@ -246,7 +247,7 @@ func TestHandler_DownloadPayslipPDF(t *testing.T) {
 			name:       "service error",
 			pathParams: map[string]string{"id": "1"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GeneratePayslipPDF", mock.Anything, uint(1)).Return(nil, nil, errors.New("not found"))
+				svc.On("GeneratePayslipPDF", mock.Anything, uint(1), uint(0)).Return(nil, nil, errors.New("not found"))
 			},
 			wantStatus: http.StatusInternalServerError,
 		},
@@ -261,6 +262,7 @@ func TestHandler_DownloadPayslipPDF(t *testing.T) {
 			at := testutil.NewAPITest(t, http.MethodGet, "/api/payroll/:id/payslip-pdf", nil)
 			at.WithPathParams(tt.pathParams)
 
+			at.WithAuthContext(&infrastructure.MyClaims{UserID: 5, Permissions: []string{constants.VIEW_PAYROLL}})
 			rec, err := at.Execute(handler.DownloadPayslipPDF)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, rec.Code)

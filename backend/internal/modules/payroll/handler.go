@@ -5,6 +5,7 @@ import (
 	"basekarya-backend/internal/modules/tax"
 	"errors"
 	"fmt"
+	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -81,7 +82,13 @@ func (h *Handler) DownloadPayslipPDF(ctx echo.Context) error {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
 	}
 
-	pdf, data, err := h.service.GeneratePayslipPDF(ctx.Request().Context(), uint(id))
+	userContext, err := utils.GetUserContext(ctx)
+	if err != nil {
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
+	}
+
+	ownerID := utils.OwnRecordsOnly(userContext, constants.VIEW_PAYROLL)
+	pdf, data, err := h.service.GeneratePayslipPDF(ctx.Request().Context(), uint(id), ownerID)
 	if err != nil {
 		logger.Errorw("Failed to fetch detail payroll: %w", err)
 
