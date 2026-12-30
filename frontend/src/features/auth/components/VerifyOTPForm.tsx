@@ -27,6 +27,8 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+const RESEND_DELAY_SECONDS = 60;
+
 export function VerifyOTPForm() {
   const { mutate: verifyOTP, isPending } = useVerifyOTP();
   const { mutate: resendOTP, isPending: isResending } = useForgotPassword();
@@ -34,7 +36,8 @@ export function VerifyOTPForm() {
   const location = useLocation();
   const email = location.state?.email;
 
-  const [countdown, setCountdown] = useState(0);
+  // a code was requested just before this page opened
+  const [countdown, setCountdown] = useState(RESEND_DELAY_SECONDS);
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export function VerifyOTPForm() {
   });
 
   const onSubmit = (data: FormValues) => {
-    verifyOTP(data, {
+    verifyOTP({ email, code: data.code }, {
       onSuccess: (response) => {
         if (response.data.is_valid) {
           toast.success("Berhasil", {
@@ -62,7 +65,7 @@ export function VerifyOTPForm() {
           navigate("/reset-password", { state: { email, code: data.code } });
         } else {
           toast.error("Gagal", {
-            description: "Kode OTP tidak valid atau sudah kadaluarsa.",
+            description: "Kode OTP tidak valid atau sudah kadaluarsa. Setelah 5 kali salah, minta kode baru.",
           });
         }
       },
@@ -78,9 +81,9 @@ export function VerifyOTPForm() {
     resendOTP({ email }, {
       onSuccess: () => {
         toast.success("Berhasil", {
-          description: "Kode OTP baru telah dikirim ke email Anda.",
+          description: "Jika email terdaftar, kode OTP baru akan segera dikirim.",
         });
-        setCountdown(60);
+        setCountdown(RESEND_DELAY_SECONDS);
       }
     });
   };
@@ -145,7 +148,7 @@ export function VerifyOTPForm() {
           Verifikasi OTP
         </h2>
         <p className="text-sm text-slate-500">
-          Masukkan 6 digit kode yang telah kami kirimkan ke email <span className="font-semibold text-slate-900">{maskedEmail}</span>
+          Jika email <span className="font-semibold text-slate-900">{maskedEmail}</span> terdaftar, kami mengirimkan 6 digit kode ke sana. Masukkan kode tersebut di bawah ini.
         </p>
       </div>
 

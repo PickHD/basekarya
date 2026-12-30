@@ -25,6 +25,7 @@ export interface ForgotPasswordPayload {
 }
 
 export interface VerifyOTPPayload {
+  email: string;
   code: string;
 }
 
@@ -36,6 +37,7 @@ export interface VerifyOTPResponse {
 }
 
 export interface ResetPasswordPayload {
+  email: string;
   code: string;
   password: string;
 }

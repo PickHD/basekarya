@@ -53,6 +53,11 @@ func (m *mockCacheProvider) Del(ctx context.Context, key string) error {
 	return m.Called(ctx, key).Error(0)
 }
 
+func (m *mockCacheProvider) Incr(ctx context.Context, key string, window time.Duration) (int64, error) {
+	args := m.Called(ctx, key, window)
+	return args.Get(0).(int64), args.Error(1)
+}
+
 func (m *mockCacheProvider) FlushDB(ctx context.Context) error {
 	return m.Called(ctx).Error(0)
 }

@@ -28,6 +28,8 @@ type CacheProvider interface {
 	Get(ctx context.Context, key string) (string, error)
 	Set(ctx context.Context, key string, value any, expiration time.Duration) error
 	Del(ctx context.Context, key string) error
+	// Incr counts up a key that expires after the window that starts with the first count.
+	Incr(ctx context.Context, key string, window time.Duration) (int64, error)
 	FlushDB(ctx context.Context) error
 }
 

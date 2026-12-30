@@ -51,6 +51,9 @@ func (h *Handler) ForgotPassword(ctx echo.Context) error {
 	}
 
 	err := h.service.SendOrResendOTP(ctx.Request().Context(), &req)
+	if errors.Is(err, ErrTooManyOTPRequests) {
+		return response.NewResponses[any](ctx, http.StatusTooManyRequests, err.Error(), nil, err, nil)
+	}
 	if err != nil {
 		logger.Errorw("Forgot Password failed : ", err)
 
@@ -71,6 +74,9 @@ func (h *Handler) ResendOTP(ctx echo.Context) error {
 	}
 
 	err := h.service.SendOrResendOTP(ctx.Request().Context(), &req)
+	if errors.Is(err, ErrTooManyOTPRequests) {
+		return response.NewResponses[any](ctx, http.StatusTooManyRequests, err.Error(), nil, err, nil)
+	}
 	if err != nil {
 		logger.Errorw("Resend OTP failed : ", err)
 

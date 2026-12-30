@@ -100,12 +100,22 @@ func TestHandler_ForgotPassword(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 		{
-			name: "employee not found",
+			name: "too many requests",
 			body: SendOrResendOTPRequest{
-				Email: "unknown@example.com",
+				Email: "user@example.com",
 			},
 			setupMocks: func(svc *mockService) {
-				svc.On("SendOrResendOTP", mock.Anything, mock.AnythingOfType("*auth.SendOrResendOTPRequest")).Return(errors.New("employee not found"))
+				svc.On("SendOrResendOTP", mock.Anything, mock.AnythingOfType("*auth.SendOrResendOTPRequest")).Return(ErrTooManyOTPRequests)
+			},
+			wantStatus: http.StatusTooManyRequests,
+		},
+		{
+			name: "service error",
+			body: SendOrResendOTPRequest{
+				Email: "user@example.com",
+			},
+			setupMocks: func(svc *mockService) {
+				svc.On("SendOrResendOTP", mock.Anything, mock.AnythingOfType("*auth.SendOrResendOTPRequest")).Return(errors.New("redis down"))
 			},
 			wantStatus: http.StatusInternalServerError,
 		},
@@ -128,6 +138,12 @@ func TestHandler_ForgotPassword(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, rec.Code)
+
+			at = testutil.NewAPITest(t, http.MethodPost, "/api/auth/resend-otp", tt.body)
+			rec, err = at.Execute(handler.ResendOTP)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantStatus, rec.Code)
 		})
 	}
 }
@@ -142,7 +158,8 @@ func TestHandler_VerifyOTP(t *testing.T) {
 		{
 			name: "valid otp",
 			body: VerifyOTPRequest{
-				Code: "123456",
+				Email: "test@email.com",
+				Code:  "123456",
 			},
 			setupMocks: func(svc *mockService) {
 				svc.On("VerifyOTP", mock.Anything, mock.AnythingOfType("*auth.VerifyOTPRequest")).Return(&VerifyOTPResponse{IsValid: true}, nil)
@@ -152,7 +169,8 @@ func TestHandler_VerifyOTP(t *testing.T) {
 		{
 			name: "invalid otp",
 			body: VerifyOTPRequest{
-				Code: "000000",
+				Email: "test@email.com",
+				Code:  "000000",
 			},
 			setupMocks: func(svc *mockService) {
 				svc.On("VerifyOTP", mock.Anything, mock.AnythingOfType("*auth.VerifyOTPRequest")).Return(&VerifyOTPResponse{IsValid: false}, nil)
@@ -160,8 +178,14 @@ func TestHandler_VerifyOTP(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 		{
+			name:       "missing email",
+			body:       VerifyOTPRequest{Code: "123456"},
+			setupMocks: func(svc *mockService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "missing code",
-			body:       VerifyOTPRequest{},
+			body:       VerifyOTPRequest{Email: "test@email.com"},
 			setupMocks: func(svc *mockService) {},
 			wantStatus: http.StatusBadRequest,
 		},

@@ -8,8 +8,6 @@ import (
 	"basekarya-backend/pkg/utils"
 	"context"
 	"errors"
-	"fmt"
-	"time"
 )
 
 // ErrAccountInactive means the credentials are right, but the account may not be used.
@@ -160,82 +158,6 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 	return &RegisterCompanyResponse{
 		Username: newUser.Username,
 	}, nil
-}
-
-func (s *service) SendOrResendOTP(ctx context.Context, req *SendOrResendOTPRequest) error {
-	_, err := s.user.FindEmployeeByEmail(ctx, req.Email)
-	if err != nil {
-		return errors.New("employee not found")
-	}
-
-	code := utils.GenerateRandomNumber(6)
-	subject := "Basekarya - Kode OTP"
-	htmlBody := fmt.Sprintf(`
-		<h1>Basekarya - Kode OTP</h1>
-		<p>Kode OTP Anda adalah: <strong>%s</strong></p>
-		<p>kode akan kadaluarsa dalam 5 menit</p>
-	`, code)
-
-	err = s.email.Send(req.Email, subject, htmlBody)
-	if err != nil {
-		return err
-	}
-
-	err = s.cache.Set(ctx, fmt.Sprintf("otp:%s", req.Email), code, 5*time.Minute)
-	if err != nil {
-		return err
-	}
-
-	err = s.cache.Set(ctx, fmt.Sprintf("otp_reverse:%s", code), req.Email, 5*time.Minute)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (s *service) VerifyOTP(ctx context.Context, req *VerifyOTPRequest) (*VerifyOTPResponse, error) {
-	email, err := s.cache.Get(ctx, fmt.Sprintf("otp_reverse:%s", req.Code))
-	if err != nil {
-		return &VerifyOTPResponse{IsValid: false}, nil
-	}
-
-	storedCode, err := s.cache.Get(ctx, fmt.Sprintf("otp:%s", email))
-	if err != nil {
-		return &VerifyOTPResponse{IsValid: false}, nil
-	}
-
-	if storedCode != req.Code {
-		return &VerifyOTPResponse{IsValid: false}, nil
-	}
-
-	return &VerifyOTPResponse{IsValid: true}, nil
-}
-
-func (s *service) ResetPassword(ctx context.Context, req *ResetPasswordRequest) error {
-	storedCode, err := s.cache.Get(ctx, fmt.Sprintf("otp:%s", req.Email))
-	if err != nil {
-		return errors.New("invalid or expired OTP")
-	}
-
-	if storedCode != req.Code {
-		return errors.New("invalid OTP code")
-	}
-
-	passwordHash, err := s.hasher.HashPassword(req.Password)
-	if err != nil {
-		return err
-	}
-
-	err = s.user.UpdatePasswordByEmail(ctx, req.Email, passwordHash)
-	if err != nil {
-		return err
-	}
-
-	_ = s.cache.Del(ctx, fmt.Sprintf("otp:%s", req.Email))
-	_ = s.cache.Del(ctx, fmt.Sprintf("otp_reverse:%s", req.Code))
-
-	return nil
 }
 
 func buildAllowedGroups(planSlug string) []string {
