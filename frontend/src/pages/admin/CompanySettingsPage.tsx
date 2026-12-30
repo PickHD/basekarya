@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import {
   Building2,
   MapPin,
@@ -28,6 +29,9 @@ import { useSubscriptionPlans } from "@/features/auth/hooks/useAuth";
 import { useRequestUpgrade } from "@/features/subscription/hooks/useSubscription";
 import { cn } from "@/lib/utils";
 
+// Must match renewalWindowDays in the backend subscription service.
+const RENEWAL_WINDOW_DAYS = 7;
+
 export default function CompanySettingsPage() {
   const { data: company, isLoading, isError } = useCompanyProfile();
   const { data: plansData } = useSubscriptionPlans();
@@ -50,7 +54,15 @@ export default function CompanySettingsPage() {
   }
 
   const plans = plansData?.data || [];
-  const isActive = company.subscription_status === "ACTIVE";
+  const isPendingPayment = company.subscription_status === "PENDING_PAYMENT";
+  const isRenewalOpen =
+    !!company.subscription_expires_at &&
+    differenceInCalendarDays(
+      parseISO(company.subscription_expires_at),
+      new Date()
+    ) <= RENEWAL_WINDOW_DAYS;
+  const canRequestCurrentPlan =
+    company.subscription_status !== "ACTIVE" || isRenewalOpen;
   const currentFeatures: string[] = company.plan_modules
     ? (() => {
         try {
@@ -277,7 +289,7 @@ export default function CompanySettingsPage() {
                         karyawan
                       </p>
 
-                      {isCurrentPlan && isActive ? (
+                      {isCurrentPlan && !canRequestCurrentPlan ? (
                         <Button
                           className="w-full mt-4"
                           variant="outline"
@@ -293,9 +305,9 @@ export default function CompanySettingsPage() {
                           }
                           disabled={isUpgrading}
                         >
-                          {company.subscription_status === "EXPIRED"
-                            ? "Perpanjang Paket"
-                            : "Ajukan Pembayaran"}
+                          {isPendingPayment
+                            ? "Ajukan Pembayaran"
+                            : "Perpanjang Paket"}
                         </Button>
                       ) : isHigher ? (
                         <Button

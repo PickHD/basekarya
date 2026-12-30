@@ -14,6 +14,7 @@ type Repository interface {
 	CreateCompany(ctx context.Context, c *Company) error
 	FindPlanIDBySlug(ctx context.Context, slug string) (uint, error)
 	FindPlanByCompanyID(ctx context.Context, companyID uint) (string, int, string, error)
+	FindMaxEmployeesByPlanSlug(ctx context.Context, slug string) (int, error)
 	FindModulesByCompanyID(ctx context.Context, companyID uint) ([]string, error)
 }
 
@@ -61,6 +62,16 @@ func (r *repository) FindPlanByCompanyID(ctx context.Context, companyID uint) (s
 		Where("companies.id = ?", companyID).
 		Scan(&plan).Error
 	return plan.Name, plan.MaxEmployees, plan.Features, err
+}
+
+func (r *repository) FindMaxEmployeesByPlanSlug(ctx context.Context, slug string) (int, error) {
+	// Take reports a missing row, which must not be read as 0 (unlimited).
+	var maxEmployees int
+	err := r.db.WithContext(ctx).Table("subscription_plans").
+		Select("max_employees").
+		Where("slug = ?", slug).
+		Take(&maxEmployees).Error
+	return maxEmployees, err
 }
 
 func (r *repository) FindModulesByCompanyID(ctx context.Context, companyID uint) ([]string, error) {

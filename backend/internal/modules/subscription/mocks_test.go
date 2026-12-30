@@ -6,6 +6,7 @@ import (
 
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
+	"basekarya-backend/internal/testutil"
 
 	"github.com/stretchr/testify/mock"
 )
@@ -140,6 +141,11 @@ func (m *mockCompanyRepo) FindPlanByCompanyID(ctx context.Context, companyID uin
 	return args.String(0), args.Get(1).(int), args.String(2), args.Error(3)
 }
 
+func (m *mockCompanyRepo) FindMaxEmployeesByPlanSlug(ctx context.Context, slug string) (int, error) {
+	args := m.Called(ctx, slug)
+	return args.Int(0), args.Error(1)
+}
+
 func (m *mockCompanyRepo) FindModulesByCompanyID(ctx context.Context, companyID uint) ([]string, error) {
 	args := m.Called(ctx, companyID)
 	if args.Get(0) == nil {
@@ -267,6 +273,6 @@ func newTestSubscriptionService() (Service, *mockRepo, *mockCompanyRepo, *mockRo
 	cache := new(mockCache)
 	storage := new(mockStorage)
 
-	svc := NewService(repo, companyRepo, role, user, cache, storage)
+	svc := NewService(repo, companyRepo, role, user, cache, storage, testutil.NewMockTransactionManager())
 	return svc, repo, companyRepo, role, user, cache, storage
 }

@@ -26,9 +26,10 @@ func TestService_GetProfile(t *testing.T) {
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
 				cache.On("Get", mock.Anything, mock.AnythingOfType("string")).Return("", redis.Nil)
 				repo.On("FindByID", mock.Anything, uint(1)).Return(&Company{
-					ID:    1,
-					Name:  "Test Co",
-					Email: "test@co.com",
+					ID:                 1,
+					Name:               "Test Co",
+					Email:              "test@co.com",
+					SubscriptionStatus: constants.SubStatusActive,
 				}, nil)
 				repo.On("FindPlanByCompanyID", mock.Anything, uint(1)).Return("Free", 5, `{"modules":[]}`, nil)
 				cache.On("Set", mock.Anything, mock.AnythingOfType("string"), mock.Anything, mock.Anything).Return(nil)
@@ -144,6 +145,7 @@ func TestService_GetProfile_PlanModulesFollowSubscriptionStatus(t *testing.T) {
 			cache.On("Set", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 			repo.On("FindByID", mock.Anything, uint(1)).Return(&Company{ID: 1, SubscriptionStatus: tt.status}, nil)
 			repo.On("FindPlanByCompanyID", mock.Anything, uint(1)).Return("Basic", 50, planModules, nil)
+			repo.On("FindMaxEmployeesByPlanSlug", mock.Anything, "free").Return(5, nil)
 
 			resp, err := svc.GetProfile(testutil.CtxWithTenant(1, 1, false))
 
