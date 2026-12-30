@@ -6,6 +6,7 @@ import type {
   Reimbursement,
 } from "@/features/reimbursement/types";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -61,6 +62,7 @@ export const useCreateReimbursement = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reimbursements"] });
       navigate("/reimbursement");
+      toast.success("Reimbursement berhasil diajukan");
     },
     onError: (error) => {
       toast.error(getErrorMessage(error, "Gagal mengajukan reimbursement"));
@@ -89,9 +91,7 @@ export const useReimbursementAction = () => {
       });
       queryClient.invalidateQueries({ queryKey: ["reimbursements"] });
 
-      toast.success(
-        `Reimbursement berhasil di-${variables.action.toLowerCase()}`,
-      );
+      toast.success(`Reimbursement berhasil ${decisionLabel(variables.action)}`);
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memproses aksi"));

@@ -39,7 +39,7 @@ export const useCreateWorkflow = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Onboarding workflow created");
+      toast.success("Proses onboarding berhasil dibuat");
       queryClient.invalidateQueries({ queryKey: ["onboarding-workflows"] });
     },
     onError: (error: any) => {
@@ -58,7 +58,7 @@ export const useCompleteTask = () => {
       return data;
     },
     onSuccess: (_, { id }) => {
-      toast.success("Task completed!");
+      toast.success("Tugas onboarding berhasil diselesaikan");
       queryClient.invalidateQueries({ queryKey: ["onboarding-workflows"] });
       void id;
     },
@@ -76,7 +76,7 @@ export const useUpdateWorkflowTasks = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Tasks updated");
+      toast.success("Tugas onboarding berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["onboarding-workflows"] });
     },
     onError: (error: any) => {

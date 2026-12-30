@@ -97,7 +97,7 @@ describe("useUpsertContract", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Contract saved successfully");
+    expect(toast.success).toHaveBeenCalledWith("Kontrak berhasil disimpan");
   });
 
   it("should show error on failure", async () => {
@@ -131,6 +131,6 @@ describe("useDeleteContract", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Contract deleted successfully");
+    expect(toast.success).toHaveBeenCalledWith("Kontrak berhasil dihapus");
   });
 });

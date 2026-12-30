@@ -27,7 +27,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { useAsset, useUpdateAsset, useAssetCategories } from "@/features/asset/hooks/useAsset";
 import type { AssetDetailDialogProps, Asset } from "@/features/asset/types";
 import { AssetStatusBadge, AssetConditionBadge } from "./StatusBadge";
@@ -216,7 +215,6 @@ export function AssetDetailDialog({ open, onOpenChange, assetId }: AssetDetailDi
       { id: data.id, ...payload },
       {
         onSuccess: () => {
-          toast.success("Aset berhasil diperbarui!");
           onOpenChange(false);
         },
       }

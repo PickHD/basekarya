@@ -70,7 +70,7 @@ describe("useGeneratePayroll", () => {
     result.current.mutate({ month: 1, year: 2024 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("10 slip gaji berhasil dibuat");
   });
 
   it("should show error on failure", async () => {
@@ -100,7 +100,7 @@ describe("useMarkAsPaid", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Status berhasil diubah menjadi PAID");
+    expect(toast.success).toHaveBeenCalledWith("Status payroll berhasil diubah menjadi PAID");
   });
 });
 
@@ -116,7 +116,7 @@ describe("useSendPayslipEmail", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Email sedang dikirim...");
+    expect(toast.success).toHaveBeenCalledWith("Email slip gaji sedang dikirim");
   });
 
   it("should show error on failure", async () => {

@@ -125,10 +125,10 @@ describe("useReimbursementAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useReimbursementAction(), { wrapper });
 
-    result.current.mutate({ id: 1, action: "approve", rejection_reason: "" });
+    result.current.mutate({ id: 1, action: "APPROVE", rejection_reason: "" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Reimbursement berhasil di-approve");
+    expect(toast.success).toHaveBeenCalledWith("Reimbursement berhasil disetujui");
   });
 
   it("should reject reimbursement", async () => {
@@ -137,9 +137,9 @@ describe("useReimbursementAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useReimbursementAction(), { wrapper });
 
-    result.current.mutate({ id: 1, action: "reject", rejection_reason: "Invalid" });
+    result.current.mutate({ id: 1, action: "REJECT", rejection_reason: "Invalid" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Reimbursement berhasil di-reject");
+    expect(toast.success).toHaveBeenCalledWith("Reimbursement berhasil ditolak");
   });
 });

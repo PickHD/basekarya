@@ -58,6 +58,7 @@ func TestService_Clock(t *testing.T) {
 		setupMocks func(*mockRepo, *mockUserProvider, *mockStorage, *mockGeocodeWorker)
 		wantErr    bool
 		errMsg     string
+		wantMsg    string
 	}{
 		{
 			name:   "check-in success present",
@@ -84,6 +85,7 @@ func TestService_Clock(t *testing.T) {
 				g.On("Enqueue", mock.Anything)
 			},
 			wantErr: false,
+			wantMsg: "Check-in berhasil",
 		},
 		{
 			name:   "check-in success late",
@@ -110,6 +112,7 @@ func TestService_Clock(t *testing.T) {
 				g.On("Enqueue", mock.Anything)
 			},
 			wantErr: false,
+			wantMsg: "Check-in berhasil",
 		},
 		{
 			name:   "check-in too early",
@@ -167,6 +170,7 @@ func TestService_Clock(t *testing.T) {
 				g.On("Enqueue", mock.Anything)
 			},
 			wantErr: false,
+			wantMsg: "Check-out berhasil",
 		},
 		{
 			name:   "already completed attendance today",
@@ -376,6 +380,7 @@ func TestService_Clock(t *testing.T) {
 				require.NotNil(t, resp)
 				assert.NotEmpty(t, resp.Type)
 				assert.NotEmpty(t, resp.Status)
+				assert.Equal(t, tt.wantMsg, resp.Message)
 			}
 		})
 	}

@@ -19,7 +19,7 @@ describe("useClock", () => {
 
   it("should submit clock and show success toast", async () => {
     (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: { message: "Clock in successful", data: {} },
+      data: { message: "Check-in berhasil", data: {} },
     });
 
     const { wrapper } = createQueryWrapper();
@@ -28,7 +28,7 @@ describe("useClock", () => {
     result.current.mutate({ type: "clock_in", latitude: -6.2, longitude: 106.8 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Clock in successful");
+    expect(toast.success).toHaveBeenCalledWith("Check-in berhasil");
   });
 
   it("should show error toast on failure", async () => {

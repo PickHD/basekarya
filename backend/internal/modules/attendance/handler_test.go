@@ -37,7 +37,7 @@ func TestHandler_Clock(t *testing.T) {
 				svc.On("Clock", mock.Anything, uint(1), mock.AnythingOfType("*attendance.ClockRequest")).Return(&AttendanceResponse{
 					Type:    string(constants.AttendanceTypeCheckIn),
 					Status:  string(constants.AttendanceStatusPresent),
-					Message: "Check-in succesful",
+					Message: "Check-in berhasil",
 				}, nil)
 			},
 			setupContext: func(at *testutil.APITest) {

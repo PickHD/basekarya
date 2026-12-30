@@ -39,7 +39,7 @@ export const useAddApplicant = (requisitionId: number) => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Applicant added successfully");
+      toast.success("Pelamar berhasil ditambahkan");
       queryClient.invalidateQueries({ queryKey: ["applicants", "kanban", requisitionId] });
     },
     onError: (error: any) => {
@@ -62,7 +62,7 @@ export const useUpdateApplicantStage = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Stage updated");
+      toast.success("Tahap pelamar berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["applicants"] });
     },
     onError: (error: any) => {

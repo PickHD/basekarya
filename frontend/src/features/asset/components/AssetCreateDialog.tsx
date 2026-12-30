@@ -28,7 +28,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { useCreateAsset, useAssetCategories } from "@/features/asset/hooks/useAsset";
 import type { AssetFormDialogProps, CreateAssetPayload } from "@/features/asset/types";
 
@@ -78,7 +77,6 @@ export function AssetCreateDialog({ open, onOpenChange }: AssetFormDialogProps) 
 
     mutate(payload, {
       onSuccess: () => {
-        toast.success("Berhasil menambahkan aset!");
         onOpenChange(false);
       },
     });

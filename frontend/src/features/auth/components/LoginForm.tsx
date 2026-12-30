@@ -84,17 +84,15 @@ export function LoginForm() {
           localStorage.setItem("token", token);
 
           if (mustChange) {
-            toast.warning("Security Alert", {
+            toast.warning("Ganti kata sandi Anda", {
               description:
-                "Anda harus mengubah kata sandi sebelum melanjutkan, buka profil > buka tab keamanan",
+                "Anda harus mengganti kata sandi sebelum melanjutkan. Buka tab Keamanan di profil.",
             });
             navigate("/profile");
             return;
           }
 
-          toast.success("Login berhasil", {
-            description: "Redirecting to your workspace...",
-          });
+          toast.success("Login berhasil");
 
           handleRedirect(token);
         } else {

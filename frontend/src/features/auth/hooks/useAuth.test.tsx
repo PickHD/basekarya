@@ -95,9 +95,7 @@ describe("useLogout", () => {
     result.current.logout();
 
     expect(localStorage.getItem("token")).toBeNull();
-    expect(toast.success).toHaveBeenCalledWith("Logout successful", {
-      description: "You have been logged out successfully",
-    });
+    expect(toast.success).toHaveBeenCalledWith("Logout berhasil");
   });
 });
 

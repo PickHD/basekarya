@@ -55,8 +55,8 @@ export function ResetPasswordForm() {
     
     resetPassword({ email, code, password: data.password }, {
       onSuccess: () => {
-        toast.success("Berhasil", {
-          description: "Kata sandi Anda telah berhasil direset.",
+        toast.success("Kata sandi berhasil direset", {
+          description: "Silakan login dengan kata sandi baru.",
         });
         navigate("/login");
       },

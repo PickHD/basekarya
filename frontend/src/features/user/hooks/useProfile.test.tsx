@@ -53,7 +53,7 @@ describe("useUpdateProfile", () => {
     result.current.mutate(formData);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Profile updated successfully");
+    expect(toast.success).toHaveBeenCalledWith("Profil berhasil diperbarui");
   });
 
   it("should show error on failure", async () => {
@@ -107,7 +107,7 @@ describe("useChangePassword", () => {
     result.current.mutate({ old_password: "old123", new_password: "new456" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Password changed successfully");
+    expect(toast.success).toHaveBeenCalledWith("Password berhasil diganti");
     expect(api.put).toHaveBeenCalledWith("/users/change-password", {
       old_password: "old123",
       new_password: "new456",

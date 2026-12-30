@@ -4,6 +4,7 @@ import type {
   LoanFilter,
 } from "@/features/loan/types";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ export const useCreateLoan = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["loans"] });
-      toast.success("Pengajuan kasbon berhasil dikirim!");
+      toast.success("Kasbon berhasil diajukan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengajukan kasbon"));
@@ -73,7 +74,7 @@ export const useLoanAction = () => {
       });
       queryClient.invalidateQueries({ queryKey: ["loans"] });
 
-      toast.success(`Kasbon berhasil di-${variables.action.toLowerCase()}`);
+      toast.success(`Kasbon berhasil ${decisionLabel(variables.action)}`);
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memproses aksi"));

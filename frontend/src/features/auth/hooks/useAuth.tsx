@@ -46,9 +46,7 @@ export const useLogout = () => {
     queryClient.clear();
 
     // show success toast
-    toast.success("Logout successful", {
-      description: "You have been logged out successfully",
-    });
+    toast.success("Logout berhasil");
 
     // redirect to login page
     navigate("/login");

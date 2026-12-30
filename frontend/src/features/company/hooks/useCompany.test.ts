@@ -74,7 +74,7 @@ describe("useUpdateCompanyProfile", () => {
     result.current.mutate(formData);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Company profile updated successfully");
+    expect(toast.success).toHaveBeenCalledWith("Profil perusahaan berhasil diperbarui");
   });
 
   it("should show error toast on failure", async () => {

@@ -67,7 +67,7 @@ describe("useCreateWorkflow", () => {
     result.current.mutate({ employee_id: 1, template_id: 1 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Onboarding workflow created");
+    expect(toast.success).toHaveBeenCalledWith("Proses onboarding berhasil dibuat");
   });
 });
 
@@ -83,7 +83,7 @@ describe("useCompleteTask", () => {
     result.current.mutate({ id: 1, notes: "Done" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Task completed!");
+    expect(toast.success).toHaveBeenCalledWith("Tugas onboarding berhasil diselesaikan");
     expect(api.put).toHaveBeenCalledWith("/onboarding/tasks/1/complete", { notes: "Done" });
   });
 

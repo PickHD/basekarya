@@ -76,7 +76,7 @@ describe("useCreateRequisition", () => {
     result.current.mutate({ title: "Dev", department_id: 1, quantity: 1, description: "Test" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Requisition created successfully");
+    expect(toast.success).toHaveBeenCalledWith("Permintaan rekrutmen berhasil dibuat");
   });
 });
 
@@ -92,7 +92,7 @@ describe("useSubmitRequisition", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Requisition submitted for approval");
+    expect(toast.success).toHaveBeenCalledWith("Permintaan rekrutmen berhasil diajukan");
   });
 });
 
@@ -105,10 +105,10 @@ describe("useRequisitionAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useRequisitionAction(), { wrapper });
 
-    result.current.mutate({ id: 1, payload: { action: "approve", rejection_reason: "" } });
+    result.current.mutate({ id: 1, payload: { action: "APPROVE", rejection_reason: "" } });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Action processed successfully");
+    expect(toast.success).toHaveBeenCalledWith("Permintaan rekrutmen berhasil disetujui");
   });
 });
 
@@ -124,7 +124,7 @@ describe("useCloseRequisition", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Requisition closed");
+    expect(toast.success).toHaveBeenCalledWith("Permintaan rekrutmen berhasil ditutup");
   });
 });
 
@@ -140,7 +140,7 @@ describe("useDeleteRequisition", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Requisition deleted");
+    expect(toast.success).toHaveBeenCalledWith("Permintaan rekrutmen berhasil dihapus");
   });
 });
 
@@ -198,7 +198,7 @@ describe("useAddApplicant", () => {
     result.current.mutate({ name: "Alice", email: "alice@test.com" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Applicant added successfully");
+    expect(toast.success).toHaveBeenCalledWith("Pelamar berhasil ditambahkan");
   });
 });
 
@@ -214,6 +214,6 @@ describe("useUpdateApplicantStage", () => {
     result.current.mutate({ id: 1, payload: { stage: "interview" } });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Stage updated");
+    expect(toast.success).toHaveBeenCalledWith("Tahap pelamar berhasil diperbarui");
   });
 });

@@ -36,7 +36,7 @@ describe("useRequestUpgrade", () => {
     result.current.mutate({ plan_slug: "professional" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Permintaan upgrade terkirim", {
+    expect(toast.success).toHaveBeenCalledWith("Permintaan upgrade berhasil dikirim", {
       description:
         "Tim kami akan menghubungi Anda untuk konfirmasi pembayaran.",
     });
@@ -86,9 +86,7 @@ describe("useReviewRequest", () => {
     result.current.mutate({ id: 1, payload: { status: "APPROVED" } });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Berhasil", {
-      description: "Permintaan berhasil diproses.",
-    });
+    expect(toast.success).toHaveBeenCalledWith("Permintaan upgrade berhasil disetujui");
   });
 });
 
@@ -157,9 +155,7 @@ describe("useUpdateCompanyStatus", () => {
     result.current.mutate({ id: 1, status: "active" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Berhasil", {
-      description: "Status perusahaan diperbarui.",
-    });
+    expect(toast.success).toHaveBeenCalledWith("Status perusahaan berhasil diperbarui");
   });
 });
 

@@ -26,7 +26,7 @@ export function useTerBracketMutations() {
       return await api.post("/admin/tax/ter-brackets", payload);
     },
     onSuccess: () => {
-      toast.success("TER bracket created");
+      toast.success("Tarif TER berhasil ditambahkan");
       queryClient.invalidateQueries({ queryKey: ["ter-brackets"], type: "active" });
     },
     onError: (error: any) => {
@@ -39,7 +39,7 @@ export function useTerBracketMutations() {
       return await api.put(`/admin/tax/ter-brackets/${id}`, payload);
     },
     onSuccess: () => {
-      toast.success("TER bracket updated");
+      toast.success("Tarif TER berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["ter-brackets"], type: "active" });
     },
     onError: (error: any) => {
@@ -52,7 +52,7 @@ export function useTerBracketMutations() {
       return await api.delete(`/admin/tax/ter-brackets/${id}`);
     },
     onSuccess: () => {
-      toast.success("TER bracket deleted");
+      toast.success("Tarif TER berhasil dihapus");
       queryClient.invalidateQueries({ queryKey: ["ter-brackets"], type: "active" });
     },
     onError: (error: any) => {
@@ -83,7 +83,7 @@ export function usePtkpConfigMutations() {
       return await api.post("/admin/tax/ptkp-configs", payload);
     },
     onSuccess: () => {
-      toast.success("PTKP config created");
+      toast.success("PTKP berhasil ditambahkan");
       queryClient.invalidateQueries({ queryKey: ["ptkp-configs"], type: "active" });
     },
     onError: (error: any) => {
@@ -96,7 +96,7 @@ export function usePtkpConfigMutations() {
       return await api.put(`/admin/tax/ptkp-configs/${id}`, payload);
     },
     onSuccess: () => {
-      toast.success("PTKP config updated");
+      toast.success("PTKP berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["ptkp-configs"], type: "active" });
     },
     onError: (error: any) => {
@@ -109,7 +109,7 @@ export function usePtkpConfigMutations() {
       return await api.delete(`/admin/tax/ptkp-configs/${id}`);
     },
     onSuccess: () => {
-      toast.success("PTKP config deleted");
+      toast.success("PTKP berhasil dihapus");
       queryClient.invalidateQueries({ queryKey: ["ptkp-configs"], type: "active" });
     },
     onError: (error: any) => {

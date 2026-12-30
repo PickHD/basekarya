@@ -29,3 +29,15 @@ it("should say once that the login is wrong", async () => {
   expect(toast.error).toHaveBeenCalledExactlyOnceWith("Login gagal", { description: message });
   expect(screen.queryByText(message)).not.toBeInTheDocument();
 });
+
+it("should welcome the user in Indonesian", async () => {
+  (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { data: { token: "token" } } });
+  const { wrapper: Wrapper } = createQueryWrapper();
+  render(<Wrapper><MemoryRouter><LoginForm /></MemoryRouter></Wrapper>);
+
+  fireEvent.change(screen.getByLabelText(/Username/), { target: { value: "siti" } });
+  fireEvent.change(screen.getByLabelText("Kata Sandi"), { target: { value: "right" } });
+  fireEvent.click(screen.getByRole("button", { name: "Masuk" }));
+
+  await waitFor(() => expect(toast.success).toHaveBeenCalledExactlyOnceWith("Login berhasil"));
+});

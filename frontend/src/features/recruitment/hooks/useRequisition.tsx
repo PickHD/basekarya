@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type {
@@ -37,7 +38,7 @@ export const useCreateRequisition = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Requisition created successfully");
+      toast.success("Permintaan rekrutmen berhasil dibuat");
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
@@ -54,7 +55,7 @@ export const useSubmitRequisition = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Requisition submitted for approval");
+      toast.success("Permintaan rekrutmen berhasil diajukan");
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
@@ -70,8 +71,8 @@ export const useRequisitionAction = () => {
       const { data } = await api.put(`/recruitments/requisitions/${id}/action`, payload);
       return data;
     },
-    onSuccess: () => {
-      toast.success("Action processed successfully");
+    onSuccess: (_, { payload }) => {
+      toast.success(`Permintaan rekrutmen berhasil ${decisionLabel(payload.action)}`);
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
@@ -88,7 +89,7 @@ export const useCloseRequisition = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Requisition closed");
+      toast.success("Permintaan rekrutmen berhasil ditutup");
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
@@ -105,7 +106,7 @@ export const useDeleteRequisition = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Requisition deleted");
+      toast.success("Permintaan rekrutmen berhasil dihapus");
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {

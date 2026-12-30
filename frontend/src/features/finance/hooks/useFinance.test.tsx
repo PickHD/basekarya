@@ -83,7 +83,7 @@ describe("useCreateFinanceTransaction", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Transaksi keuangan berhasil dibuat!");
+    expect(toast.success).toHaveBeenCalledWith("Transaksi keuangan berhasil dibuat");
   });
 });
 
@@ -96,10 +96,10 @@ describe("useFinanceAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useFinanceAction(), { wrapper });
 
-    result.current.mutate({ id: 1, action: "approve", rejection_reason: "" });
+    result.current.mutate({ id: 1, action: "APPROVE", rejection_reason: "" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Transaksi berhasil di-approve");
+    expect(toast.success).toHaveBeenCalledWith("Transaksi keuangan berhasil disetujui");
   });
 });
 
@@ -142,7 +142,7 @@ describe("useCreateFinanceCategory", () => {
     result.current.mutate({ name: "Bonus", type: "income" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Kategori berhasil ditambahkan!");
+    expect(toast.success).toHaveBeenCalledWith("Kategori keuangan berhasil ditambahkan");
   });
 });
 
@@ -158,7 +158,7 @@ describe("useUpdateFinanceCategory", () => {
     result.current.mutate({ id: 1, name: "Bonus Updated", type: "income" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Kategori berhasil diperbarui!");
+    expect(toast.success).toHaveBeenCalledWith("Kategori keuangan berhasil diperbarui");
   });
 });
 
@@ -174,7 +174,7 @@ describe("useDeleteFinanceCategory", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Kategori berhasil dihapus!");
+    expect(toast.success).toHaveBeenCalledWith("Kategori keuangan berhasil dihapus");
   });
 });
 

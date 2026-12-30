@@ -33,7 +33,7 @@ export const useSaveTaxOpeningBalance = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
-      toast.success("Saldo awal PPh 21 disimpan");
+      toast.success("Saldo awal PPh 21 berhasil disimpan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menyimpan saldo awal"));
@@ -50,7 +50,7 @@ export const useDeleteTaxOpeningBalance = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
-      toast.success("Saldo awal PPh 21 dihapus");
+      toast.success("Saldo awal PPh 21 berhasil dihapus");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menghapus saldo awal"));

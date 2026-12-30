@@ -65,7 +65,7 @@ describe("useCreateOvertime", () => {
     result.current.mutate({ date: "2024-01-01", start_time: "18:00", end_time: "20:00", reason: "Project" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Lembur berhasil diajukan");
   });
 
   it("should show error toast on failure", async () => {

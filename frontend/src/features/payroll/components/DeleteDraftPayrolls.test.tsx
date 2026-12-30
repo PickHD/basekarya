@@ -107,7 +107,7 @@ describe("DeleteDraftPayrollsDialog", () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(remove).toHaveBeenCalledWith("/payrolls", { params: { month: 11, year: 2026 } });
-    expect(toast.success).toHaveBeenCalledWith("3 draft payroll dihapus");
+    expect(toast.success).toHaveBeenCalledWith("3 draft payroll berhasil dihapus");
   });
 
   it("should list the drafts that were kept", async () => {
