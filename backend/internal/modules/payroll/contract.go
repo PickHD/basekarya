@@ -50,6 +50,7 @@ type OvertimeProvider interface {
 
 type TaxProvider interface {
 	CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*tax.PPh21Result, error)
+	CalculateAnnual(ctx context.Context, in tax.AnnualTaxInput) (*tax.AnnualSettlement, error)
 }
 
 type BPJSProvider interface {

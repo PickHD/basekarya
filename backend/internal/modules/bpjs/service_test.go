@@ -86,6 +86,7 @@ func TestCalculateAll_NoConfig(t *testing.T) {
 
 	components, err := svc.CalculateAll(ctx, 10000000, testPeriod)
 	assert.ErrorContains(t, err, "no BPJS rates found for 2025-12-31")
+	assert.ErrorIs(t, err, ErrRatesNotFound)
 	assert.Nil(t, components)
 
 	repo.AssertExpectations(t)
@@ -102,6 +103,17 @@ func TestBPJSComponent_TaxableAmount(t *testing.T) {
 
 		employee := BPJSComponent{Type: typ, EmployeeAmount: 100}
 		assert.Zero(t, employee.TaxableAmount(), "employee %s", typ)
+	}
+}
+
+func TestBPJSComponent_PensionContribution(t *testing.T) {
+	want := map[string]float64{"JHT": 100, "JP": 100, "KESEHATAN": 0, "JKK": 0, "JKM": 0}
+	for typ, amount := range want {
+		employee := BPJSComponent{Type: typ, EmployeeAmount: 100}
+		assert.Equal(t, amount, employee.PensionContribution(), "employee %s", typ)
+
+		employer := BPJSComponent{Type: typ, EmployerAmount: 100, IsEmployerBorne: true}
+		assert.Zero(t, employer.PensionContribution(), "employer %s", typ)
 	}
 }
 

@@ -36,6 +36,10 @@ import {
 } from "@/features/payroll/hooks/usePayroll";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PayrollDetailDialog } from "@/features/payroll/components/PayrollDetailDialog";
+import { TaxOpeningBalanceDialog } from "@/features/payroll/components/TaxOpeningBalanceDialog";
+import { payrollYears } from "@/features/payroll/lib";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/config/permissions";
 import { SendEmailAction } from "@/features/payroll/components/SendEmailAction";
 
 export default function PayrollList() {
@@ -44,7 +48,9 @@ export default function PayrollList() {
   const [year, setYear] = useState<string>(String(new Date().getFullYear()));
   const [search, setSearch] = useState("");
 
+  const { hasPermission } = usePermissions();
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
+  const [isOpeningBalanceOpen, setIsOpeningBalanceOpen] = useState(false);
   const [isDownloading, setIsDownloading] = useState<number | null>(null);
 
   const debouncedSearch = useDebounce(search, 500);
@@ -94,12 +100,22 @@ export default function PayrollList() {
             Manage employee salaries and generate payslips.
           </p>
         </div>
-        <Button
-          onClick={() => setIsGenerateOpen(true)}
-          className="bg-blue-600 hover:bg-blue-700"
-        >
-          <Plus className="mr-2 h-4 w-4" /> Generate Payroll
-        </Button>
+        {hasPermission(PERMISSIONS.GENERATE_PAYROLL) && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsOpeningBalanceOpen(true)}
+            >
+              Saldo Awal PPh 21
+            </Button>
+            <Button
+              onClick={() => setIsGenerateOpen(true)}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              <Plus className="mr-2 h-4 w-4" /> Generate Payroll
+            </Button>
+          </div>
+        )}
       </div>
 
       <Card>
@@ -157,8 +173,11 @@ export default function PayrollList() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="0">All Year</SelectItem>
-                  <SelectItem value="2025">2025</SelectItem>
-                  <SelectItem value="2026">2026</SelectItem>
+                  {payrollYears().map((y) => (
+                    <SelectItem key={y} value={String(y)}>
+                      {y}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -413,6 +432,11 @@ export default function PayrollList() {
       <PayrollGenerateDialog
         open={isGenerateOpen}
         onOpenChange={setIsGenerateOpen}
+      />
+
+      <TaxOpeningBalanceDialog
+        open={isOpeningBalanceOpen}
+        onOpenChange={setIsOpeningBalanceOpen}
       />
     </div>
   );

@@ -1,6 +1,9 @@
 package payroll
 
 import (
+	"basekarya-backend/internal/modules/bpjs"
+	"basekarya-backend/internal/modules/tax"
+	"errors"
 	"fmt"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
@@ -25,12 +28,18 @@ func (h *Handler) Generate(ctx echo.Context) error {
 	if err := ctx.Bind(&req); err != nil {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
 	}
+	if err := ctx.Validate(&req); err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+	}
 
 	resp, err := h.service.GenerateAll(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("Generate All Payroll Employees failed: %w", err)
+		var incomplete *IncompleteTaxYearError
+		if errors.As(err, &incomplete) {
+			return response.NewResponses[any](ctx, http.StatusConflict, err.Error(), echo.Map{"employees": incomplete.Employees}, err, nil)
+		}
 
-		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
+		return h.taxError(ctx, "Generate All Payroll Employees failed", err)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Generate All Payroll Employees Successfully", resp, nil, nil)
@@ -154,4 +163,62 @@ func (h *Handler) parseFilter(ctx echo.Context) *PayrollFilter {
 		Year:    year,
 		Keyword: search,
 	}
+}
+
+// ListTaxOpeningBalances lists every active employee with their opening balance of the year.
+func (h *Handler) ListTaxOpeningBalances(ctx echo.Context) error {
+	year, err := strconv.Atoi(ctx.QueryParam("year"))
+	if err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid year", nil, err, nil)
+	}
+
+	list, err := h.service.ListTaxOpeningBalances(ctx.Request().Context(), year)
+	if err != nil {
+		return h.taxError(ctx, "Failed to fetch PPh 21 opening balances", err)
+	}
+
+	return response.NewResponses[any](ctx, http.StatusOK, "Fetch PPh 21 Opening Balances Success", list, nil, nil)
+}
+
+func (h *Handler) SaveTaxOpeningBalance(ctx echo.Context) error {
+	var req TaxOpeningBalanceRequest
+	if err := ctx.Bind(&req); err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+	}
+	if err := ctx.Validate(&req); err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+	}
+
+	if err := h.service.SaveTaxOpeningBalance(ctx.Request().Context(), &req); err != nil {
+		return h.taxError(ctx, "Failed to save PPh 21 opening balance", err)
+	}
+
+	return response.NewResponses[any](ctx, http.StatusOK, "Save PPh 21 Opening Balance Success", nil, nil, nil)
+}
+
+func (h *Handler) DeleteTaxOpeningBalance(ctx echo.Context) error {
+	employeeID, err := strconv.ParseUint(ctx.Param("employee_id"), 10, 32)
+	if err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid employee id", nil, err, nil)
+	}
+	year, err := strconv.Atoi(ctx.QueryParam("year"))
+	if err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid year", nil, err, nil)
+	}
+
+	if err := h.service.DeleteTaxOpeningBalance(ctx.Request().Context(), uint(employeeID), year); err != nil {
+		return h.taxError(ctx, "Failed to delete PPh 21 opening balance", err)
+	}
+
+	return response.NewResponses[any](ctx, http.StatusOK, "Delete PPh 21 Opening Balance Success", nil, nil, nil)
+}
+
+// taxError tells the user which data to correct, and keeps every other error internal.
+func (h *Handler) taxError(ctx echo.Context, message string, err error) error {
+	if errors.Is(err, tax.ErrRatesNotFound) || errors.Is(err, bpjs.ErrRatesNotFound) || errors.Is(err, ErrInvalidTaxData) {
+		return response.NewResponses[any](ctx, http.StatusUnprocessableEntity, err.Error(), nil, err, nil)
+	}
+
+	logger.Errorw(message, "error", err)
+	return response.NewResponses[any](ctx, http.StatusInternalServerError, message, nil, err, nil)
 }

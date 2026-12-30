@@ -24,27 +24,35 @@ func seedTaxAndBPJSData(tx *gorm.DB) error {
 	return nil
 }
 
+// seedPTKPConfigs seeds the amounts of PMK 101/2016, still in force in 2026.
 func seedPTKPConfigs(tx *gorm.DB) error {
-	ptkpConfigs := []tax.PTKPConfig{
-		{Code: "TK/0", AnnualAmount: 54000000, EffectiveYear: 2026},
-		{Code: "TK/1", AnnualAmount: 58500000, EffectiveYear: 2026},
-		{Code: "TK/2", AnnualAmount: 63000000, EffectiveYear: 2026},
-		{Code: "TK/3", AnnualAmount: 67500000, EffectiveYear: 2026},
-		{Code: "K/0", AnnualAmount: 58500000, EffectiveYear: 2026},
-		{Code: "K/1", AnnualAmount: 63000000, EffectiveYear: 2026},
-		{Code: "K/2", AnnualAmount: 67500000, EffectiveYear: 2026},
-		{Code: "K/3", AnnualAmount: 72000000, EffectiveYear: 2026},
+	amounts := []struct {
+		code   string
+		annual float64
+	}{
+		{"TK/0", 54000000},
+		{"TK/1", 58500000},
+		{"TK/2", 63000000},
+		{"TK/3", 67500000},
+		{"K/0", 58500000},
+		{"K/1", 63000000},
+		{"K/2", 67500000},
+		{"K/3", 72000000},
 	}
 
-	for _, p := range ptkpConfigs {
-		var existing tax.PTKPConfig
-		err := tx.Where("code = ? AND effective_year = ?", p.Code, p.EffectiveYear).First(&existing).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			if err := tx.Create(&p).Error; err != nil {
+	for _, year := range []int{2024, 2025, 2026} {
+		for _, a := range amounts {
+			var existing tax.PTKPConfig
+			err := tx.Where("code = ? AND effective_year = ?", a.code, year).First(&existing).Error
+			if err == nil {
+				continue
+			}
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
 				return err
 			}
-		} else if err != nil {
-			return err
+			if err := tx.Create(&tax.PTKPConfig{Code: a.code, AnnualAmount: a.annual, EffectiveYear: year}).Error; err != nil {
+				return err
+			}
 		}
 	}
 	return nil

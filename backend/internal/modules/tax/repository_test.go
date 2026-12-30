@@ -85,6 +85,22 @@ func TestRepository_FindPTKPByYear(t *testing.T) {
 	assert.Equal(t, "TK/0", configs[0].Code)
 }
 
+func TestRepository_FindPTKPByYear_KeepsEarlierYearsInForce(t *testing.T) {
+	db := setupTaxTestDB(t)
+	defer db.Close()
+	repo := NewRepository(db.DB)
+	for _, year := range []int{2026, 2024, 2028} {
+		db.DB.Create(&PTKPConfig{Code: "TK/0", AnnualAmount: 54000000, EffectiveYear: year})
+	}
+
+	configs, err := repo.FindPTKPByYear(context.Background(), 2027)
+	assert.NoError(t, err)
+	if assert.Len(t, configs, 2) {
+		assert.Equal(t, 2024, configs[0].EffectiveYear)
+		assert.Equal(t, 2026, configs[1].EffectiveYear)
+	}
+}
+
 func TestRepository_FindPTKPByYear_NoResults(t *testing.T) {
 	db := setupTaxTestDB(t)
 	defer db.Close()

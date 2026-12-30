@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type Repository interface {
@@ -15,6 +16,10 @@ type Repository interface {
 	FindByID(ctx context.Context, id uint) (*Payroll, error)
 	GetExistingEmployeeID(ctx context.Context, month, year int) (map[uint]bool, error)
 	UpdateStatus(ctx context.Context, id uint, status constants.PayrollStatus) error
+	FindTaxRecords(ctx context.Context, year int) ([]TaxRecord, error)
+	FindTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalance, error)
+	SaveTaxOpeningBalance(ctx context.Context, balance *TaxOpeningBalance) error
+	DeleteTaxOpeningBalance(ctx context.Context, employeeID uint, year int) error
 }
 
 type repository struct {
@@ -110,4 +115,35 @@ func (r *repository) UpdateStatus(ctx context.Context, id uint, status constants
 	return db.Model(&Payroll{}).
 		Where("id = ?", id).
 		Update("status", status).Error
+}
+
+func (r *repository) FindTaxRecords(ctx context.Context, year int) ([]TaxRecord, error) {
+	var records []TaxRecord
+	start := time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
+	err := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db).Model(&Payroll{})).
+		Where("period_date BETWEEN ? AND ?", start, start.AddDate(1, 0, -1)).
+		Order("period_date").
+		Find(&records).Error
+	return records, err
+}
+
+func (r *repository) FindTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalance, error) {
+	var balances []TaxOpeningBalance
+	err := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db)).Where("year = ?", year).Find(&balances).Error
+	return balances, err
+}
+
+func (r *repository) SaveTaxOpeningBalance(ctx context.Context, balance *TaxOpeningBalance) error {
+	return utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db)).Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "employee_id"}, {Name: "year"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"from_month", "until_month", "taxable_gross", "pension_contribution", "pph21_amount", "updated_at",
+		}),
+	}).Create(balance).Error
+}
+
+func (r *repository) DeleteTaxOpeningBalance(ctx context.Context, employeeID uint, year int) error {
+	return utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db)).
+		Where("employee_id = ? AND year = ?", employeeID, year).
+		Delete(&TaxOpeningBalance{}).Error
 }

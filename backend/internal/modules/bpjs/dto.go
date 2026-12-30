@@ -21,6 +21,17 @@ func (c BPJSComponent) TaxableAmount() float64 {
 	}
 }
 
+// PensionContribution returns the employee's own JHT or JP contribution, which is deducted
+// from the annual income for PPh 21 (PMK 168/2023, article 10).
+func (c BPJSComponent) PensionContribution() float64 {
+	switch c.Type {
+	case "JHT", "JP":
+		return c.EmployeeAmount
+	default:
+		return 0
+	}
+}
+
 // BPJSRateConfigRequest uses pointers for the rates because 0 is valid (employees do not
 // pay JKK and JKM), while a missing rate must still be rejected.
 type BPJSRateConfigRequest struct {

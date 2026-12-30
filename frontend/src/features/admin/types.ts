@@ -13,6 +13,7 @@ export interface Employee {
   position: string;
   marital_status: string;
   dependents_count: number;
+  last_working_date?: string | null;
 }
 
 export interface AttendanceRecap {
@@ -39,6 +40,8 @@ export interface CreateEmployeePayload {
   position: string;
   marital_status: string;
   dependents_count: number;
+  /** YYYY-MM-DD, empty to clear. Only used when editing. */
+  last_working_date?: string;
 }
 
 export interface LookupItem {

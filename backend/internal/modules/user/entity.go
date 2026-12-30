@@ -47,6 +47,10 @@ type Employee struct {
 	DependentsCount  int                     `gorm:"type:tinyint;default:0" json:"dependents_count"`
 	Email            string                  `gorm:"type:varchar(255)" json:"email"`
 
+	// LastWorkingDate is set when the employee leaves. Payroll settles their PPh 21 in that
+	// month and leaves them out afterwards.
+	LastWorkingDate *time.Time `gorm:"type:date" json:"last_working_date"`
+
 	User User `gorm:"foreignKey:UserID" json:"user,omitempty"`
 
 	Department *department.Department `gorm:"foreignKey:DepartmentID" json:"department,omitempty"`

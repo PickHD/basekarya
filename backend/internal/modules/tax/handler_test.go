@@ -27,8 +27,8 @@ func (m *mockServiceHandler) CalculateTER(ctx context.Context, gross float64, ms
 	return args.Get(0).(*PPh21Result), args.Error(1)
 }
 
-func (m *mockServiceHandler) ReconcileAnnual(ctx context.Context, year int, code string, gross float64, md []MonthlyTaxEntry) (*AnnualSettlement, error) {
-	args := m.Called(ctx, year, code, gross, md)
+func (m *mockServiceHandler) CalculateAnnual(ctx context.Context, in AnnualTaxInput) (*AnnualSettlement, error) {
+	args := m.Called(ctx, in)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

@@ -12,7 +12,7 @@ import (
 
 type Service interface {
 	CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*PPh21Result, error)
-	ReconcileAnnual(ctx context.Context, year int, ptkpCode string, grossAnnual float64, monthlyDetails []MonthlyTaxEntry) (*AnnualSettlement, error)
+	CalculateAnnual(ctx context.Context, in AnnualTaxInput) (*AnnualSettlement, error)
 	CreateTERBracket(ctx context.Context, req *TERBracketRequest) error
 	GetTERBracketByID(ctx context.Context, id uint) (*TERBracket, error)
 	UpdateTERBracket(ctx context.Context, id uint, req *TERBracketRequest) error
@@ -33,8 +33,11 @@ func NewService(repo Repository) Service {
 	return &service{repo}
 }
 
+// ErrRatesNotFound means the rates or thresholds for the period are not configured.
+var ErrRatesNotFound = errors.New("rates not configured")
+
 func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*PPh21Result, error) {
-	ptkpCode := derivePTKPCode(maritalStatus, dependentsCount)
+	ptkpCode := PTKPCode(maritalStatus, dependentsCount)
 	terCategory := deriveTERCategory(ptkpCode)
 
 	brackets, err := s.repo.FindTERBrackets(ctx, terCategory, effectiveDate)
@@ -45,7 +48,7 @@ func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, 
 	deduped := deduplicateBrackets(brackets)
 
 	if len(deduped) == 0 {
-		return nil, errors.New("no TER brackets found for category " + terCategory)
+		return nil, fmt.Errorf("%w: no TER brackets found for category %s", ErrRatesNotFound, terCategory)
 	}
 
 	rate := findTERRate(deduped, grossMonthlyIncome)
@@ -60,35 +63,40 @@ func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, 
 	}, nil
 }
 
-func (s *service) ReconcileAnnual(ctx context.Context, year int, ptkpCode string, grossAnnual float64, monthlyDetails []MonthlyTaxEntry) (*AnnualSettlement, error) {
-	ptkpConfigs, err := s.repo.FindPTKPByYear(ctx, year)
+// CalculateAnnual settles PPh 21 in an employee's last tax month: December, or the month
+// they leave (PMK 168/2023, annex part I.2).
+func (s *service) CalculateAnnual(ctx context.Context, in AnnualTaxInput) (*AnnualSettlement, error) {
+	configs, err := s.repo.FindPTKPByYear(ctx, in.Year)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find PTKP configs: %w", err)
 	}
-	var ptkpAnnual float64
-	for _, p := range ptkpConfigs {
-		if p.Code == ptkpCode {
-			ptkpAnnual = p.AnnualAmount
-			break
+	var ptkp float64
+	found := false
+	for _, c := range configs { // oldest first, so the latest amount wins
+		if c.Code == in.PTKPCode {
+			ptkp, found = c.AnnualAmount, true
 		}
 	}
-	biayaJabatanAnnual := math.Min(grossAnnual*0.05, 6000000)
-	pkp := math.Max(0, grossAnnual-biayaJabatanAnnual-ptkpAnnual)
-	pkp = math.Floor(pkp/1000) * 1000
-	taxPayable := calculateProgressiveTax(pkp)
-	var terPaidYTD float64
-	for _, m := range monthlyDetails {
-		terPaidYTD += m.PPh21Paid
+	if !found {
+		return nil, fmt.Errorf("%w: no PTKP found for status %s in %d", ErrRatesNotFound, in.PTKPCode, in.Year)
 	}
-	delta := taxPayable - terPaidYTD
+
+	biayaJabatan := math.Round(math.Min(in.Gross*0.05, 500000*float64(in.Months)))
+	net := in.Gross - biayaJabatan - in.PensionContribution
+	// Round to cents first, so that floating point noise cannot drop a full thousand.
+	taxable := math.Round(math.Max(0, net-ptkp)*100) / 100
+	pkp := math.Floor(taxable/1000) * 1000
+	taxPayable := calculateProgressiveTax(pkp)
+
 	return &AnnualSettlement{
-		GrossAnnual:  grossAnnual,
-		BiayaJabatan: biayaJabatanAnnual,
-		PTKP:         ptkpAnnual,
-		PKP:          pkp,
-		TaxPayable:   taxPayable,
-		TERPaidYTD:   terPaidYTD,
-		Delta:        delta,
+		Gross:               in.Gross,
+		BiayaJabatan:        biayaJabatan,
+		PensionContribution: in.PensionContribution,
+		PTKP:                ptkp,
+		PKP:                 pkp,
+		TaxPayable:          taxPayable,
+		TaxPaid:             in.TaxPaid,
+		TaxDue:              taxPayable - in.TaxPaid,
 	}, nil
 }
 
@@ -200,10 +208,15 @@ func deduplicateBrackets(brackets []TERBracket) []TERBracket {
 	return result
 }
 
-func derivePTKPCode(maritalStatus constants.MaritalStatus, dependents int) string {
+// PTKPCode returns the non-taxable income status, such as K/2. The law counts at most
+// three dependents.
+func PTKPCode(maritalStatus constants.MaritalStatus, dependents int) string {
 	capped := dependents
 	if capped > 3 {
 		capped = 3
+	}
+	if maritalStatus == "" {
+		maritalStatus = constants.MaritalStatusSingle
 	}
 	return fmt.Sprintf("%s/%d", maritalStatus, capped)
 }
@@ -233,10 +246,6 @@ func findTERRate(brackets []TERBracket, grossIncome float64) float64 {
 		}
 	}
 	return matchedRate
-}
-
-func calculateBiayaJabatanMonthly(grossMonthly float64) float64 {
-	return math.Min(grossMonthly*0.05, 500000)
 }
 
 func calculateProgressiveTax(pkp float64) float64 {

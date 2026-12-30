@@ -240,3 +240,25 @@ func TestSeedBPJSRateConfigs_LeavesCompanyOverrideAlone(t *testing.T) {
 	require.NoError(t, db.DB.Model(&bpjs.BPJSRateConfig{}).Where("type = 'JKK' AND company_id IS NULL").Count(&globals).Error)
 	assert.EqualValues(t, 1, globals)
 }
+
+func TestSeedPTKPConfigs_CoverPayrollYearsFrom2024(t *testing.T) {
+	db := testutil.NewTestDB(&tax.PTKPConfig{})
+	require.NoError(t, seedPTKPConfigs(db.DB))
+	require.NoError(t, seedPTKPConfigs(db.DB))
+	svc := tax.NewService(tax.NewRepository(db.DB))
+
+	want := map[string]float64{
+		"TK/0": 54000000, "TK/1": 58500000, "TK/2": 63000000, "TK/3": 67500000,
+		"K/0": 58500000, "K/1": 63000000, "K/2": 67500000, "K/3": 72000000,
+	}
+	for _, year := range []int{2024, 2025, 2026, 2027} {
+		for code, amount := range want {
+			got, err := svc.CalculateAnnual(testutil.CtxWithTenant(1, 1, false), tax.AnnualTaxInput{Year: year, PTKPCode: code, Months: 12, Gross: 1e8})
+			require.NoError(t, err, "%s %d", code, year)
+			assert.Equal(t, amount, got.PTKP, "%s %d", code, year)
+		}
+	}
+	var count int64
+	require.NoError(t, db.DB.Model(&tax.PTKPConfig{}).Count(&count).Error)
+	assert.EqualValues(t, 24, count)
+}
