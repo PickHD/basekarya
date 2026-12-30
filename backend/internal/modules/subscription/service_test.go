@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"basekarya-backend/internal/modules/company"
+	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/internal/testutil"
 	"basekarya-backend/pkg/constants"
 
@@ -173,7 +174,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 			req: &UpgradeRequest{PlanSlug: "pro"},
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo) {
 				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(&SubscriptionPlan{ID: proPlanID, Name: "Pro", PriceMonthly: 99}, nil)
-				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1, SubscriptionPlanID: &proPlanID}, nil)
+				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1, SubscriptionPlanID: &proPlanID, SubscriptionStatus: constants.SubStatusActive}, nil)
 			},
 			wantErr: true,
 			errMsg:  "already on this plan",
@@ -318,10 +319,12 @@ func TestService_ReviewRequest(t *testing.T) {
 				companyRepo.On("Update", mock.Anything, mock.AnythingOfType("*company.Company")).Return(nil)
 				repo.On("FindPlanByID", mock.Anything, proPlanID).Return(&SubscriptionPlan{ID: proPlanID, Slug: "pro"}, nil)
 				role.On("FindPermissionIDsByGroupNames", mock.Anything, mock.Anything).Return([]uint{1, 2}, nil)
-				role.On("FindRoleIDsByCompanyID", mock.Anything, uint(1)).Return([]uint{1}, nil)
+				role.On("FindRolesByCompanyID", mock.Anything, uint(1)).Return([]rbac.Role{{ID: 1, Name: "SUPERADMIN", CompanyID: 1}}, nil)
 				role.On("AssignPermissions", mock.Anything, uint(1), []uint{1, 2}, uint(1)).Return(nil)
 				cache.On("Del", mock.Anything, "subscription:features:1").Return(nil)
 				cache.On("Del", mock.Anything, "company:profile:1").Return(nil)
+				cache.On("Del", mock.Anything, "role:permission:1:1").Return(nil)
+				cache.On("Del", mock.Anything, "role:permission:0:1").Return(nil)
 				user.On("ForceResetPasswordByCompanyID", mock.Anything, uint(1)).Return(nil)
 				storage.On("UploadFileMultipart", mock.Anything, mock.AnythingOfType("*multipart.FileHeader"), mock.AnythingOfType("string")).Return("http://example.com/proof.jpg", nil)
 			},
@@ -454,6 +457,9 @@ func TestService_ReviewRequest(t *testing.T) {
 				storage.On("UploadFileMultipart", mock.Anything, mock.AnythingOfType("*multipart.FileHeader"), mock.AnythingOfType("string")).Return("http://example.com/proof.jpg", nil)
 				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1}, nil)
 				companyRepo.On("Update", mock.Anything, mock.AnythingOfType("*company.Company")).Return(errors.New("db error"))
+				repo.On("FindPlanByID", mock.Anything, proPlanID).Return(&SubscriptionPlan{ID: proPlanID, Slug: "pro"}, nil)
+				role.On("FindPermissionIDsByGroupNames", mock.Anything, mock.Anything).Return([]uint{1, 2}, nil)
+				role.On("FindRolesByCompanyID", mock.Anything, uint(1)).Return([]rbac.Role{{ID: 1, Name: "SUPERADMIN", CompanyID: 1}}, nil)
 			},
 			wantErr: true,
 			errMsg:  "failed to update company plan: db error",

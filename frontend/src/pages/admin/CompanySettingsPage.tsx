@@ -50,6 +50,7 @@ export default function CompanySettingsPage() {
   }
 
   const plans = plansData?.data || [];
+  const isActive = company.subscription_status === "ACTIVE";
   const currentFeatures: string[] = company.plan_modules
     ? (() => {
         try {
@@ -276,13 +277,25 @@ export default function CompanySettingsPage() {
                         karyawan
                       </p>
 
-                      {isCurrentPlan ? (
+                      {isCurrentPlan && isActive ? (
                         <Button
                           className="w-full mt-4"
                           variant="outline"
                           disabled
                         >
                           Paket Saat Ini
+                        </Button>
+                      ) : isCurrentPlan ? (
+                        <Button
+                          className="w-full mt-4"
+                          onClick={() =>
+                            requestUpgrade({ plan_slug: plan.slug })
+                          }
+                          disabled={isUpgrading}
+                        >
+                          {company.subscription_status === "EXPIRED"
+                            ? "Perpanjang Paket"
+                            : "Ajukan Pembayaran"}
                         </Button>
                       ) : isHigher ? (
                         <Button

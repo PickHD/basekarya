@@ -1,15 +1,14 @@
 package subscription
 
 import (
+	"basekarya-backend/internal/modules/rbac"
 	"context"
 	"mime/multipart"
 )
 
-
-
 type RoleProvider interface {
 	FindPermissionIDsByGroupNames(ctx context.Context, groupNames []string) ([]uint, error)
-	FindRoleIDsByCompanyID(ctx context.Context, companyID uint) ([]uint, error)
+	FindRolesByCompanyID(ctx context.Context, companyID uint) ([]rbac.Role, error)
 	AssignPermissions(ctx context.Context, roleID uint, permissionIDs []uint, companyID uint) error
 }
 
