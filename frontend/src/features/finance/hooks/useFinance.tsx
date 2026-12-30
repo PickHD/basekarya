@@ -1,4 +1,5 @@
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import type {
@@ -48,7 +49,7 @@ export const useCreateFinanceTransaction = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["finance-transactions"] });
-      toast.success("Transaksi keuangan berhasil dibuat!");
+      toast.success("Transaksi keuangan berhasil dibuat");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal membuat transaksi keuangan"));
@@ -70,7 +71,7 @@ export const useFinanceAction = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["finance-transaction", variables.id.toString()] });
       queryClient.invalidateQueries({ queryKey: ["finance-transactions"] });
-      toast.success(`Transaksi berhasil di-${variables.action.toLowerCase()}`);
+      toast.success(`Transaksi keuangan berhasil ${decisionLabel(variables.action)}`);
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memproses aksi"));

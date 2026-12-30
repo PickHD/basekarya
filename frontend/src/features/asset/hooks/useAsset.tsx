@@ -12,6 +12,7 @@ import type {
   AssetActionPayload,
 } from "@/features/asset/types";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,7 +40,7 @@ export const useCreateAssetCategory = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assetCategories"] });
-      toast.success("Kategori aset berhasil dibuat!");
+      toast.success("Kategori aset berhasil dibuat");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal membuat kategori aset"));
@@ -57,7 +58,7 @@ export const useUpdateAssetCategory = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assetCategories"] });
-      toast.success("Kategori aset berhasil diperbarui!");
+      toast.success("Kategori aset berhasil diperbarui");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memperbarui kategori aset"));
@@ -75,7 +76,7 @@ export const useDeleteAssetCategory = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assetCategories"] });
-      toast.success("Kategori aset berhasil dihapus!");
+      toast.success("Kategori aset berhasil dihapus");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menghapus kategori aset"));
@@ -117,7 +118,7 @@ export const useCreateAsset = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assets"] });
-      toast.success("Aset berhasil dibuat!");
+      toast.success("Aset berhasil dibuat");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal membuat aset"));
@@ -136,7 +137,7 @@ export const useUpdateAsset = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["assets"] });
       queryClient.invalidateQueries({ queryKey: ["asset", variables.id.toString()] });
-      toast.success("Aset berhasil diperbarui!");
+      toast.success("Aset berhasil diperbarui");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memperbarui aset"));
@@ -154,7 +155,7 @@ export const useDeleteAsset = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assets"] });
-      toast.success("Aset berhasil dihapus!");
+      toast.success("Aset berhasil dihapus");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menghapus aset"));
@@ -197,7 +198,7 @@ export const useCreateAssetAssignment = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assetAssignments"] });
       queryClient.invalidateQueries({ queryKey: ["assets"] });
-      toast.success("Permintaan aset berhasil dikirim!");
+      toast.success("Permintaan aset berhasil diajukan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengajukan permintaan aset"));
@@ -220,7 +221,7 @@ export const useAssetAssignmentAction = () => {
       queryClient.invalidateQueries({ queryKey: ["assetAssignment", variables.id.toString()] });
       queryClient.invalidateQueries({ queryKey: ["assetAssignments"] });
       queryClient.invalidateQueries({ queryKey: ["assets"] });
-      toast.success(`Permintaan aset berhasil di-${variables.action.toLowerCase()}`);
+      toast.success(`Permintaan aset berhasil ${decisionLabel(variables.action)}`);
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memproses aksi"));
@@ -240,7 +241,7 @@ export const useReturnAssetAssignment = () => {
       queryClient.invalidateQueries({ queryKey: ["assetAssignment", id.toString()] });
       queryClient.invalidateQueries({ queryKey: ["assetAssignments"] });
       queryClient.invalidateQueries({ queryKey: ["assets"] });
-      toast.success("Aset berhasil dikembalikan!");
+      toast.success("Aset berhasil dikembalikan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengembalikan aset"));

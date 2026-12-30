@@ -23,7 +23,7 @@ export function useBpjsConfigMutations() {
       return await api.post("/admin/bpjs/configs", payload);
     },
     onSuccess: () => {
-      toast.success("BPJS config created");
+      toast.success("Tarif BPJS berhasil ditambahkan");
       queryClient.invalidateQueries({ queryKey: ["bpjs-configs"], type: "active" });
     },
     onError: (error: any) => {
@@ -36,7 +36,7 @@ export function useBpjsConfigMutations() {
       return await api.put(`/admin/bpjs/configs/${id}`, payload);
     },
     onSuccess: () => {
-      toast.success("BPJS config updated");
+      toast.success("Tarif BPJS berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["bpjs-configs"], type: "active" });
     },
     onError: (error: any) => {
@@ -49,7 +49,7 @@ export function useBpjsConfigMutations() {
       return await api.delete(`/admin/bpjs/configs/${id}`);
     },
     onSuccess: () => {
-      toast.success("BPJS config deleted");
+      toast.success("Tarif BPJS berhasil dihapus");
       queryClient.invalidateQueries({ queryKey: ["bpjs-configs"], type: "active" });
     },
     onError: (error: any) => {

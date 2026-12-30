@@ -13,6 +13,9 @@ export const usePublishAnnouncement = () => {
       );
       return data;
     },
+    onSuccess: () => {
+      toast.success("Pengumuman berhasil dikirim");
+    },
     onError: (error: any) => {
       toast.error("Gagal", { description: getErrorMessage(error, "Gagal mempublish pengumuman") });
     },

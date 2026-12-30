@@ -59,6 +59,11 @@ describe("password reset", () => {
 
     await screen.findByText("login page");
     expect(post).toHaveBeenLastCalledWith("/auth/reset-password", { email, code: "123456", password: "new-password" });
+    expect((toast.success as ReturnType<typeof vi.fn>).mock.calls.map(([title]) => title)).toEqual([
+      "Permintaan berhasil dikirim",
+      "Kode OTP berhasil diverifikasi",
+      "Kata sandi berhasil direset",
+    ]);
   });
 
   it("should not claim that the email is registered", async () => {

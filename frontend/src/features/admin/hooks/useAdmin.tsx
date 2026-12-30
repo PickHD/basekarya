@@ -88,7 +88,6 @@ export const exportAttendanceExcel = async (
     link.click();
 
     link.parentNode?.removeChild(link);
-    toast.success("Download started!");
   } catch (error) {
     toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     console.error(error);
@@ -109,15 +108,8 @@ export const useEmployeeMutations = () => {
     mutationFn: async (data: CreateEmployeePayload) => {
       return await api.post("/employees", data);
     },
-    onSuccess: async (response: any) => {
-      const username = response.data?.data?.username;
-      if (username) {
-        toast.success("Employee created", {
-          duration: 1000,
-        });
-      } else {
-        toast.success("Employee created successfully");
-      }
+    onSuccess: async () => {
+      toast.success("Karyawan berhasil ditambahkan");
       await invalidateEmployees();
     },
     onError: (error: any) => {
@@ -136,7 +128,7 @@ export const useEmployeeMutations = () => {
       return await api.put(`/employees/${id}`, data);
     },
     onSuccess: async () => {
-      toast.success("Employee updated successfully");
+      toast.success("Karyawan berhasil diperbarui");
       await invalidateEmployees();
     },
     onError: (error: any) => {
@@ -149,7 +141,7 @@ export const useEmployeeMutations = () => {
       return await api.delete(`/employees/${id}`);
     },
     onSuccess: async () => {
-      toast.success("Employee deleted");
+      toast.success("Karyawan berhasil dihapus");
       await invalidateEmployees();
     },
     onError: (error: any) => {
@@ -199,7 +191,7 @@ export const useDepartmentMutations = () => {
       return await api.post("/departments", data);
     },
     onSuccess: async () => {
-      toast.success("Department created");
+      toast.success("Departemen berhasil ditambahkan");
       await invalidateDepartments();
     },
     onError: (error: any) => {
@@ -212,7 +204,7 @@ export const useDepartmentMutations = () => {
       return await api.put(`/departments/${id}`, data);
     },
     onSuccess: async () => {
-      toast.success("Department updated");
+      toast.success("Departemen berhasil diperbarui");
       await invalidateDepartments();
     },
     onError: (error: any) => {
@@ -225,7 +217,7 @@ export const useDepartmentMutations = () => {
       return await api.delete(`/departments/${id}`);
     },
     onSuccess: async () => {
-      toast.success("Department deleted");
+      toast.success("Departemen berhasil dihapus");
       await invalidateDepartments();
     },
     onError: (error: any) => {

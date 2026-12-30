@@ -62,7 +62,7 @@ describe("useCreateLoan", () => {
     result.current.mutate({ amount: 500000, reason: "Emergency", installments: 6 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Pengajuan kasbon berhasil dikirim!");
+    expect(toast.success).toHaveBeenCalledWith("Kasbon berhasil diajukan");
   });
 
   it("should show error toast on failure", async () => {
@@ -89,9 +89,9 @@ describe("useLoanAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useLoanAction(), { wrapper });
 
-    result.current.mutate({ id: 1, action: "approve", rejection_reason: "" });
+    result.current.mutate({ id: 1, action: "APPROVE", rejection_reason: "" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Kasbon berhasil disetujui");
   });
 });

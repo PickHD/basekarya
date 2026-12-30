@@ -71,7 +71,7 @@ describe("useApplyLeave", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Cuti berhasil diajukan");
   });
 
   it("should show error toast on failure", async () => {
@@ -105,12 +105,12 @@ describe("useLeaveAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useLeaveAction(), { wrapper });
 
-    result.current.mutate({ id: 1, action: "approve", rejection_reason: "" });
+    result.current.mutate({ id: 1, action: "APPROVE", rejection_reason: "" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Cuti berhasil disetujui");
     expect(api.put).toHaveBeenCalledWith("/leaves/1/action", {
-      action: "approve",
+      action: "APPROVE",
       rejection_reason: "",
     });
   });
@@ -121,11 +121,12 @@ describe("useLeaveAction", () => {
     const { wrapper } = createQueryWrapper();
     const { result } = renderHook(() => useLeaveAction(), { wrapper });
 
-    result.current.mutate({ id: 2, action: "reject", rejection_reason: "Not approved" });
+    result.current.mutate({ id: 2, action: "REJECT", rejection_reason: "Not approved" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(toast.success).toHaveBeenCalledWith("Cuti berhasil ditolak");
     expect(api.put).toHaveBeenCalledWith("/leaves/2/action", {
-      action: "reject",
+      action: "REJECT",
       rejection_reason: "Not approved",
     });
   });

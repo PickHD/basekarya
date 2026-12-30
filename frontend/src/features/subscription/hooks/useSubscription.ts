@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { ReviewPayload, UpgradePayload } from "../types";
@@ -13,7 +14,7 @@ export const useRequestUpgrade = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Permintaan upgrade terkirim", {
+      toast.success("Permintaan upgrade berhasil dikirim", {
         description: "Tim kami akan menghubungi Anda untuk konfirmasi pembayaran.",
       });
       queryClient.invalidateQueries({ queryKey: ["company-profile"] });
@@ -69,10 +70,8 @@ export const useReviewRequest = () => {
       );
       return data;
     },
-    onSuccess: () => {
-      toast.success("Berhasil", {
-        description: "Permintaan berhasil diproses.",
-      });
+    onSuccess: (_, { payload }) => {
+      toast.success(`Permintaan upgrade berhasil ${decisionLabel(payload.status)}`);
       queryClient.invalidateQueries({
         queryKey: ["pending-subscription-requests"],
       });
@@ -122,7 +121,7 @@ export const useUpdateCompanyStatus = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Berhasil", { description: "Status perusahaan diperbarui." });
+      toast.success("Status perusahaan berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["admin-companies"] });
       queryClient.invalidateQueries({ queryKey: ["admin-company-detail"] });
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard-stats"] });

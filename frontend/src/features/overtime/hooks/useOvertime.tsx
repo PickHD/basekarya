@@ -4,6 +4,7 @@ import type {
   OvertimeFilter,
 } from "@/features/overtime/types";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ export const useCreateOvertime = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["overtimes"] });
-      toast.success("Pengajuan lembur berhasil dikirim!");
+      toast.success("Lembur berhasil diajukan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengajukan lembur"));
@@ -73,11 +74,7 @@ export const useOvertimeAction = () => {
       });
       queryClient.invalidateQueries({ queryKey: ["overtimes"] });
 
-      let actionMsg = "";
-      if (variables.action === "APPROVE") actionMsg = "disetujui";
-      else if (variables.action === "REJECT") actionMsg = "ditolak";
-      
-      toast.success(`Lembur berhasil ${actionMsg}`);
+      toast.success(`Lembur berhasil ${decisionLabel(variables.action)}`);
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memproses aksi"));

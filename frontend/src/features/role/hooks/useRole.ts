@@ -24,7 +24,7 @@ export function useCreateRole() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
-      toast.success("Role Created");
+      toast.success("Role berhasil dibuat");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal membuat role"));
@@ -75,7 +75,7 @@ export function useAssignPermissions() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
       queryClient.invalidateQueries({ queryKey: ["roles", variables.role_id.toString()] });
-      toast.success("Permissions Updated");
+      toast.success("Hak akses berhasil diperbarui");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengubah hak akses"));

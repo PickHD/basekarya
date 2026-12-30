@@ -21,7 +21,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { useCreateFinanceTransaction } from "@/features/finance/hooks/useFinance";
 import { useFinanceCategories } from "@/features/finance/hooks/useFinanceCategory";
 import type { FinanceFormDialogProps } from "@/features/finance/types";
@@ -85,7 +84,6 @@ export function FinanceTransactionCreateDialog({ open, onOpenChange }: FinanceFo
 
     mutate(payload, {
       onSuccess: () => {
-        toast.success("Transaksi keuangan berhasil dibuat!");
         onOpenChange(false);
       },
     });

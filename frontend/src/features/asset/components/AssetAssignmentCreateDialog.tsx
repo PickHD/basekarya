@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { useCreateAssetAssignment, useAssets } from "@/features/asset/hooks/useAsset";
 import type { AssetAssignmentFormDialogProps, CreateAssetAssignmentPayload } from "@/features/asset/types";
 
@@ -76,7 +75,6 @@ export function AssetAssignmentCreateDialog({ open, onOpenChange }: AssetAssignm
 
     mutate(payload, {
       onSuccess: () => {
-        toast.success("Berhasil mengajukan permintaan aset!");
         onOpenChange(false);
       },
     });

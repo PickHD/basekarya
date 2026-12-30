@@ -61,7 +61,7 @@ export const useGeneratePayroll = () => {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["payrolls"] });
       toast.success(
-        `Berhasil generate ${data.data?.success_count ?? 0} slip gaji!`,
+        `${data.data?.success_count ?? 0} slip gaji berhasil dibuat`,
       );
     },
     onError: (error: any) => {
@@ -105,7 +105,7 @@ export const useMarkAsPaid = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payrolls"] });
       queryClient.invalidateQueries({ queryKey: ["payroll"] });
-      toast.success("Status berhasil diubah menjadi PAID");
+      toast.success("Status payroll berhasil diubah menjadi PAID");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengubah status"));
@@ -122,7 +122,7 @@ export const useDeleteDraftPayroll = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payrolls"] });
-      toast.success("Draft payroll dihapus");
+      toast.success("Draft payroll berhasil dihapus");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menghapus draft payroll"));
@@ -144,7 +144,7 @@ export const useDeleteDraftPayrolls = () => {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["payrolls"] });
       if (result.deleted_count > 0) {
-        toast.success(`${result.deleted_count} draft payroll dihapus`);
+        toast.success(`${result.deleted_count} draft payroll berhasil dihapus`);
       } else if (result.warnings.length === 0) {
         toast.info("Tidak ada draft payroll pada periode ini");
       }
@@ -162,7 +162,7 @@ export const useSendPayslipEmail = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Email sedang dikirim...");
+      toast.success("Email slip gaji sedang dikirim");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengirim email"));

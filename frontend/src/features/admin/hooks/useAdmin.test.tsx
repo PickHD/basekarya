@@ -64,9 +64,7 @@ describe("useEmployeeMutations", () => {
     });
 
     await waitFor(() => expect(result.current.createMutation.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Employee created", {
-      duration: 1000,
-    });
+    expect(toast.success).toHaveBeenCalledWith("Karyawan berhasil ditambahkan");
   });
 
   it("should create employee without username in response", async () => {
@@ -88,7 +86,7 @@ describe("useEmployeeMutations", () => {
     await waitFor(() =>
       expect(result.current.createMutation.isSuccess).toBe(true),
     );
-    expect(toast.success).toHaveBeenCalledWith("Employee created successfully");
+    expect(toast.success).toHaveBeenCalledWith("Karyawan berhasil ditambahkan");
   });
 
   it("should update employee", async () => {
@@ -107,7 +105,7 @@ describe("useEmployeeMutations", () => {
     await waitFor(() =>
       expect(result.current.updateMutation.isSuccess).toBe(true),
     );
-    expect(toast.success).toHaveBeenCalledWith("Employee updated successfully");
+    expect(toast.success).toHaveBeenCalledWith("Karyawan berhasil diperbarui");
   });
 
   it("should delete employee", async () => {
@@ -123,7 +121,7 @@ describe("useEmployeeMutations", () => {
     await waitFor(() =>
       expect(result.current.deleteMutation.isSuccess).toBe(true),
     );
-    expect(toast.success).toHaveBeenCalledWith("Employee deleted");
+    expect(toast.success).toHaveBeenCalledWith("Karyawan berhasil dihapus");
   });
 
   it("should show error on create failure", async () => {

@@ -23,7 +23,7 @@ export const useUpdateProfile = () => {
       return await api.put("/users/profile", formData);
     },
     onSuccess: () => {
-      toast.success("Profile updated successfully");
+      toast.success("Profil berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["profile"] });
     },
     onError: (error: any) => {
@@ -40,7 +40,7 @@ export const useChangePassword = () => {
       return await api.put("/users/change-password", payload);
     },
     onSuccess: async () => {
-      toast.success("Password changed successfully");
+      toast.success("Password berhasil diganti");
 
       await queryClient.invalidateQueries({ queryKey: ["profile"] });
     },

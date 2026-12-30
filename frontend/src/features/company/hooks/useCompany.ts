@@ -25,7 +25,7 @@ export const useUpdateCompanyProfile = () => {
       return await api.put("/companies/profile", formData);
     },
     onSuccess: () => {
-      toast.success("Company profile updated successfully");
+      toast.success("Profil perusahaan berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["company-profile"] });
     },
     onError: (error: any) => {

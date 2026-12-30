@@ -188,7 +188,7 @@ export function AttendanceDialog({
         (pos) => {
           setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
           setIsLoadingLocation(false);
-          toast.success("GPS Accurate Locked!");
+          toast.success("Lokasi berhasil ditemukan");
         },
         (err) => {
           console.warn("GPS failed, fallback to IP + Manual Map", err);

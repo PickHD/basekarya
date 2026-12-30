@@ -142,7 +142,7 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 				Type:    string(constants.AttendanceTypeCheckIn),
 				Status:  status,
 				Time:    now,
-				Message: "Check-in succesful",
+				Message: "Check-in berhasil",
 			}
 			return nil
 		}
@@ -200,7 +200,7 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 				Type:    string(constants.AttendanceTypeCheckOut),
 				Status:  todayAtt.Status,
 				Time:    now,
-				Message: "Check-out successful",
+				Message: "Check-out berhasil",
 			}
 			return nil
 		}

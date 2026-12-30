@@ -26,7 +26,6 @@ import type {
   ReimbursementFormDialogProps,
 } from "@/features/reimbursement/types";
 import { useCreateReimbursement } from "@/features/reimbursement/hooks/useReimbursement";
-import { toast } from "sonner";
 
 const reimbursementSchema = z.object({
   title: z.string().min(3, "Judul minimal 3 karakter"),
@@ -89,7 +88,6 @@ export function ReimbursementFormDialog({
 
     mutate(payload, {
       onSuccess: () => {
-        toast.success("Berhasil menambahkan pengajuan reimbursement!");
         onOpenChange(false);
       },
     });

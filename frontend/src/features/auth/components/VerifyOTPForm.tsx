@@ -59,9 +59,7 @@ export function VerifyOTPForm() {
     verifyOTP({ email, code: data.code }, {
       onSuccess: (response) => {
         if (response.data.is_valid) {
-          toast.success("Berhasil", {
-            description: "Kode OTP valid.",
-          });
+          toast.success("Kode OTP berhasil diverifikasi");
           navigate("/reset-password", { state: { email, code: data.code } });
         } else {
           toast.error("Gagal", {
@@ -80,7 +78,7 @@ export function VerifyOTPForm() {
 
     resendOTP({ email }, {
       onSuccess: () => {
-        toast.success("Berhasil", {
+        toast.success("Permintaan berhasil dikirim", {
           description: "Jika email terdaftar, kode OTP baru akan segera dikirim.",
         });
         setCountdown(RESEND_DELAY_SECONDS);

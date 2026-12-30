@@ -6,6 +6,7 @@ import type {
   UseLeavesParams,
 } from "@/features/leave/types";
 import { api } from "@/lib/axios";
+import { decisionLabel } from "@/lib/decision";
 import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +37,7 @@ export const useApplyLeave = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leaves"] });
-      toast.success("Pengajuan cuti berhasil dikirim!");
+      toast.success("Cuti berhasil diajukan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal mengajukan cuti"));
@@ -66,9 +67,7 @@ export const useLeaveAction = () => {
       });
       queryClient.invalidateQueries({ queryKey: ["leaves"] });
 
-      toast.success(
-        `Pengajuan cuti berhasil di-${variables.action.toLowerCase()}`,
-      );
+      toast.success(`Cuti berhasil ${decisionLabel(variables.action)}`);
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memproses aksi"));

@@ -21,7 +21,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { useCreateLoan } from "@/features/loan/hooks/useLoan";
 import type {
   CreateLoanPayload,
@@ -71,7 +70,6 @@ export function LoanFormDialog({ open, onOpenChange }: LoanFormDialogProps) {
 
     mutate(payload, {
       onSuccess: () => {
-        toast.success("Berhasil menambahkan pengajuan kasbon!");
         onOpenChange(false);
       },
     });

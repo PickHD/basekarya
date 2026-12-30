@@ -80,7 +80,7 @@ describe("useCreateAsset", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Aset berhasil dibuat!");
+    expect(toast.success).toHaveBeenCalledWith("Aset berhasil dibuat");
   });
 
   it("should show error toast on failure", async () => {
@@ -152,7 +152,7 @@ describe("useCreateAssetAssignment", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Permintaan aset berhasil dikirim!");
+    expect(toast.success).toHaveBeenCalledWith("Permintaan aset berhasil diajukan");
   });
 });
 
@@ -168,7 +168,7 @@ describe("useAssetAssignmentAction", () => {
     result.current.mutate({ id: 1, action: "APPROVE" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Permintaan aset berhasil disetujui");
   });
 
   it("should reject assignment with reason", async () => {
@@ -180,7 +180,7 @@ describe("useAssetAssignmentAction", () => {
     result.current.mutate({ id: 1, action: "REJECT", rejection_reason: "Not available" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Permintaan aset berhasil ditolak");
   });
 });
 
@@ -196,6 +196,6 @@ describe("useReturnAssetAssignment", () => {
     result.current.mutate(1);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Aset berhasil dikembalikan!");
+    expect(toast.success).toHaveBeenCalledWith("Aset berhasil dikembalikan");
   });
 });

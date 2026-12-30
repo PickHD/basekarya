@@ -47,7 +47,7 @@ describe("useCreateRole", () => {
     result.current.mutate({ name: "manager" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Role Created");
+    expect(toast.success).toHaveBeenCalledWith("Role berhasil dibuat");
   });
 
   it("should show error on failure", async () => {
@@ -115,7 +115,7 @@ describe("useAssignPermissions", () => {
     result.current.mutate({ role_id: 1, permission_ids: [1, 2, 3] });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith("Permissions Updated");
+    expect(toast.success).toHaveBeenCalledWith("Hak akses berhasil diperbarui");
     expect(api.put).toHaveBeenCalledWith("/roles/1/permissions", {
       permission_ids: [1, 2, 3],
     });

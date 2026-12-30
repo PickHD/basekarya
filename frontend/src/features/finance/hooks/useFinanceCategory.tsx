@@ -27,7 +27,7 @@ export const useCreateFinanceCategory = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["finance-categories"] });
-      toast.success("Kategori berhasil ditambahkan!");
+      toast.success("Kategori keuangan berhasil ditambahkan");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menambahkan kategori"));
@@ -45,7 +45,7 @@ export const useUpdateFinanceCategory = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["finance-categories"] });
-      toast.success("Kategori berhasil diperbarui!");
+      toast.success("Kategori keuangan berhasil diperbarui");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal memperbarui kategori"));
@@ -63,7 +63,7 @@ export const useDeleteFinanceCategory = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["finance-categories"] });
-      toast.success("Kategori berhasil dihapus!");
+      toast.success("Kategori keuangan berhasil dihapus");
     },
     onError: (error: any) => {
       toast.error(getErrorMessage(error, "Gagal menghapus kategori"));

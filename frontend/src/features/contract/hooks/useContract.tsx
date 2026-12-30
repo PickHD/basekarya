@@ -48,7 +48,7 @@ export const useUpsertContract = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Contract saved successfully");
+      toast.success("Kontrak berhasil disimpan");
       queryClient.invalidateQueries({ queryKey: ["contracts"] });
     },
     onError: (error: any) => {
@@ -66,7 +66,7 @@ export const useDeleteContract = () => {
       return data;
     },
     onSuccess: () => {
-      toast.success("Contract deleted successfully");
+      toast.success("Kontrak berhasil dihapus");
       queryClient.invalidateQueries({ queryKey: ["contracts"] });
     },
     onError: (error: any) => {
