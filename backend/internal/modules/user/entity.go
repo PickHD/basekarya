@@ -11,6 +11,8 @@ import (
 type User struct {
 	ID                 uint      `gorm:"primaryKey" json:"id"`
 	Username           string    `gorm:"uniqueIndex:idx_users_username_company_id;not null" json:"username"`
+	// Email is set, in lower case, for company admins. Everyone else has it on the employee record.
+	Email              *string   `gorm:"type:varchar(255);uniqueIndex:idx_users_email" json:"-"`
 	PasswordHash       string    `json:"-"`
 	RoleID             uint      `gorm:"not null" json:"role_id"`
 	CompanyID          uint      `gorm:"index;not null" json:"company_id"`
@@ -22,6 +24,17 @@ type User struct {
 
 	Role     *rbac.Role `gorm:"foreignKey:RoleID" json:"role,omitempty"`
 	Employee *Employee  `gorm:"foreignKey:UserID;references:ID" json:"employee,omitempty"`
+}
+
+// ContactEmail is the address that may receive a code to reset the password.
+func (u *User) ContactEmail() string {
+	if u.Email != nil {
+		return *u.Email
+	}
+	if u.Employee != nil {
+		return u.Employee.Email
+	}
+	return ""
 }
 
 type Employee struct {

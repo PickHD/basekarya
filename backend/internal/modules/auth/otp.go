@@ -5,9 +5,11 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"html"
 	"strings"
 	"time"
 
+	"basekarya-backend/internal/modules/user"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/utils"
 
@@ -47,16 +49,9 @@ func (s *service) SendOrResendOTP(ctx context.Context, req *SendOrResendOTPReque
 		return err
 	}
 
-	emp, err := s.user.FindEmployeeByEmail(ctx, email)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("failed to find employee: %w", err)
-	}
-	// The database ignores accents, so it also finds the account for a lookalike address.
-	if normalizeEmail(emp.Email) != email || !emp.User.IsActive {
-		return nil
+	account, err := s.findResettableAccount(ctx, email)
+	if err != nil || account == nil {
+		return err
 	}
 
 	code := utils.GenerateRandomNumber(6)
@@ -72,15 +67,32 @@ func (s *service) SendOrResendOTP(ctx context.Context, req *SendOrResendOTPReque
 		subject := "Basekarya - Kode OTP"
 		htmlBody := fmt.Sprintf(`
 		<h1>Basekarya - Kode OTP</h1>
+		<p>Username Anda: %s</p>
 		<p>Kode OTP Anda adalah: <strong>%s</strong></p>
 		<p>kode akan kadaluarsa dalam 5 menit</p>
-	`, code)
-		if err := s.email.Send(emp.Email, subject, htmlBody); err != nil {
+	`, html.EscapeString(account.Username), code)
+		if err := s.email.Send(account.ContactEmail(), subject, htmlBody); err != nil {
 			logger.Errorw("failed to send OTP email: ", err)
 		}
 	}()
 
 	return nil
+}
+
+// findResettableAccount returns nil if no active account has the email.
+func (s *service) findResettableAccount(ctx context.Context, email string) (*user.User, error) {
+	account, err := s.user.FindByEmail(ctx, email)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to find account: %w", err)
+	}
+	// The database ignores accents, so it also finds the employee for a lookalike address.
+	if normalizeEmail(account.ContactEmail()) != email || !account.IsActive {
+		return nil, nil
+	}
+	return account, nil
 }
 
 func (s *service) limitOTPRequests(ctx context.Context, email string) error {
@@ -123,6 +135,14 @@ func (s *service) ResetPassword(ctx context.Context, req *ResetPasswordRequest) 
 		return errInvalidOTP
 	}
 
+	account, err := s.findResettableAccount(ctx, email)
+	if err != nil {
+		return err
+	}
+	if account == nil {
+		return errInvalidOTP
+	}
+
 	passwordHash, err := s.hasher.HashPassword(req.Password)
 	if err != nil {
 		return err
@@ -133,7 +153,7 @@ func (s *service) ResetPassword(ctx context.Context, req *ResetPasswordRequest) 
 		return fmt.Errorf("failed to use up OTP: %w", err)
 	}
 
-	return s.user.UpdatePasswordByEmail(ctx, email, passwordHash)
+	return s.user.UpdatePassword(ctx, account.ID, passwordHash)
 }
 
 // checkOTP compares the code with the one sent to the email. Too many wrong codes end it.

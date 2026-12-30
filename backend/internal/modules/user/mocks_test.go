@@ -63,16 +63,16 @@ func (m *mockRepo) FindEmployeeByID(ctx context.Context, id uint) (*Employee, er
 	return args.Get(0).(*Employee), args.Error(1)
 }
 
-func (m *mockRepo) FindEmployeeByEmail(ctx context.Context, email string) (*Employee, error) {
+func (m *mockRepo) FindByEmail(ctx context.Context, email string) (*User, error) {
 	args := m.Called(ctx, email)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*Employee), args.Error(1)
+	return args.Get(0).(*User), args.Error(1)
 }
 
-func (m *mockRepo) UpdatePasswordByEmail(ctx context.Context, email string, password string) error {
-	return m.Called(ctx, email, password).Error(0)
+func (m *mockRepo) UpdatePassword(ctx context.Context, userID uint, passwordHash string) error {
+	return m.Called(ctx, userID, passwordHash).Error(0)
 }
 
 func (m *mockRepo) CountActiveEmployee(ctx context.Context) (int64, error) {

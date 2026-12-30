@@ -22,16 +22,16 @@ func (m *mockUserProvider) FindByUsername(ctx context.Context, username string) 
 	return args.Get(0).(*user.User), args.Error(1)
 }
 
-func (m *mockUserProvider) FindEmployeeByEmail(ctx context.Context, email string) (*user.Employee, error) {
+func (m *mockUserProvider) FindByEmail(ctx context.Context, email string) (*user.User, error) {
 	args := m.Called(ctx, email)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*user.Employee), args.Error(1)
+	return args.Get(0).(*user.User), args.Error(1)
 }
 
-func (m *mockUserProvider) UpdatePasswordByEmail(ctx context.Context, email string, password string) error {
-	return m.Called(ctx, email, password).Error(0)
+func (m *mockUserProvider) UpdatePassword(ctx context.Context, userID uint, passwordHash string) error {
+	return m.Called(ctx, userID, passwordHash).Error(0)
 }
 
 func (m *mockUserProvider) CreateUser(ctx context.Context, u *user.User) error {

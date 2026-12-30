@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/internal/modules/user"
 	"context"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestLogin_Success(t *testing.T) {
@@ -79,6 +81,64 @@ func TestLogin_InactiveAccount(t *testing.T) {
 
 			require.EqualError(t, err, tt.wantErr)
 			assert.Nil(t, resp)
+		})
+	}
+}
+
+func registerRequest() *RegisterCompanyRequest {
+	return &RegisterCompanyRequest{
+		CompanyName: "PT Maju", AdminName: "Siti Aminah", AdminEmail: "Siti@Example.com",
+		Password: "secret123", PhoneNumber: "0812", PlanSlug: "free",
+	}
+}
+
+func TestRegisterCompany_StoresTheAdminEmail(t *testing.T) {
+	svc, users, hasher, _, _, _, companies, roles, masters := newTestAuthService()
+	users.On("FindByUsername", mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Maybe()
+	users.On("FindByEmail", mock.Anything, "siti@example.com").Return(nil, gorm.ErrRecordNotFound)
+	companies.On("FindPlanIDBySlug", mock.Anything, "free").Return(uint(1), nil)
+	companies.On("CreateCompany", mock.Anything, mock.Anything).Return(nil).
+		Run(func(args mock.Arguments) { args.Get(1).(*company.Company).ID = 3 })
+	masters.On("SeedDefaults", mock.Anything, uint(3)).Return(nil)
+	roles.On("Create", mock.Anything, mock.Anything).Return(nil)
+	roles.On("FindPermissionIDsByGroupNames", mock.Anything, mock.Anything).Return([]uint{1}, nil)
+	roles.On("AssignPermissions", mock.Anything, mock.Anything, mock.Anything, uint(3)).Return(nil)
+	hasher.On("HashPassword", "secret123").Return("hash", nil)
+	var admin *user.User
+	users.On("CreateUser", mock.Anything, mock.Anything).Return(nil).
+		Run(func(args mock.Arguments) { admin = args.Get(1).(*user.User) })
+
+	_, err := svc.RegisterCompany(context.Background(), registerRequest())
+
+	require.NoError(t, err)
+	require.NotNil(t, admin.Email)
+	assert.Equal(t, "siti@example.com", *admin.Email)
+}
+
+func TestRegisterCompany_EmailCheck(t *testing.T) {
+	tests := map[string]struct {
+		found   *user.User
+		err     error
+		wantErr string
+	}{
+		"registered":   {&user.User{ID: 1}, nil, "email already registered"},
+		"lookup fails": {nil, errors.New("db down"), "failed to check email"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			svc, users, _, _, _, _, companies, _, _ := newTestAuthService()
+			users.On("FindByUsername", mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Maybe()
+			companies.On("FindPlanIDBySlug", mock.Anything, mock.Anything).Return(uint(0), nil).Maybe()
+			if tt.found == nil {
+				users.On("FindByEmail", mock.Anything, "siti@example.com").Return(nil, tt.err)
+			} else {
+				users.On("FindByEmail", mock.Anything, "siti@example.com").Return(tt.found, nil)
+			}
+
+			_, err := svc.RegisterCompany(context.Background(), registerRequest())
+
+			require.EqualError(t, err, tt.wantErr)
+			companies.AssertNotCalled(t, "CreateCompany", mock.Anything, mock.Anything)
 		})
 	}
 }

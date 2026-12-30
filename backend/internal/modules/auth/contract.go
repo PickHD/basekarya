@@ -19,8 +19,8 @@ type TokenProvider interface {
 
 type UserProvider interface {
 	FindByUsername(ctx context.Context, username string) (*user.User, error)
-	FindEmployeeByEmail(ctx context.Context, email string) (*user.Employee, error)
-	UpdatePasswordByEmail(ctx context.Context, email string, password string) error
+	FindByEmail(ctx context.Context, email string) (*user.User, error)
+	UpdatePassword(ctx context.Context, userID uint, passwordHash string) error
 	CreateUser(ctx context.Context, user *user.User) error
 }
 

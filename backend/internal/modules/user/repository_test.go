@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func setupUserTestDB(t *testing.T) *testutil.TestDB {
@@ -433,4 +434,57 @@ func TestRepo_DepartmentAndShiftExist(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, want, found, "shift %d", id)
 	}
+}
+
+func TestRepo_FindByEmail(t *testing.T) {
+	tdb := setupUserTestDB(t)
+	repo := NewRepository(tdb.DB)
+	ctx := context.Background()
+	seedUserTestData(t, tdb)
+	adminEmail := "owner@example.com"
+	require.NoError(t, tdb.DB.Create(&User{ID: 2, Username: "owner", RoleID: 1, CompanyID: 2, Email: &adminEmail}).Error)
+
+	t.Run("employee", func(t *testing.T) {
+		u, err := repo.FindByEmail(ctx, "john@example.com")
+
+		require.NoError(t, err)
+		assert.Equal(t, uint(1), u.ID)
+		assert.Equal(t, "john@example.com", u.ContactEmail())
+	})
+
+	t.Run("company admin", func(t *testing.T) {
+		u, err := repo.FindByEmail(ctx, adminEmail)
+
+		require.NoError(t, err)
+		assert.Equal(t, uint(2), u.ID)
+		assert.Equal(t, adminEmail, u.ContactEmail())
+	})
+
+	t.Run("a company admin comes before an employee with the same email", func(t *testing.T) {
+		require.NoError(t, tdb.DB.Model(&Employee{}).Where("id = 1").Update("email", adminEmail).Error)
+
+		u, err := repo.FindByEmail(ctx, adminEmail)
+
+		require.NoError(t, err)
+		assert.Equal(t, uint(2), u.ID)
+	})
+
+	t.Run("unknown", func(t *testing.T) {
+		_, err := repo.FindByEmail(ctx, "nobody@example.com")
+
+		require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	})
+}
+
+func TestRepo_UpdatePassword(t *testing.T) {
+	tdb := setupUserTestDB(t)
+	repo := NewRepository(tdb.DB)
+	seedUserTestData(t, tdb)
+	require.NoError(t, tdb.DB.Create(&User{ID: 2, Username: "other", PasswordHash: "old", RoleID: 1, CompanyID: 1}).Error)
+
+	require.NoError(t, repo.UpdatePassword(context.Background(), 2, "new"))
+
+	var hashes []string
+	require.NoError(t, tdb.DB.Model(&User{}).Order("id").Pluck("password_hash", &hashes).Error)
+	assert.Equal(t, []string{"hashedpassword", "new"}, hashes)
 }

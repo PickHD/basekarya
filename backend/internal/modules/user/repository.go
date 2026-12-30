@@ -23,8 +23,8 @@ type Repository interface {
 	DeleteUser(ctx context.Context, id uint) error
 	IsUserActive(ctx context.Context, userID uint) (bool, error)
 	FindEmployeeByID(ctx context.Context, id uint) (*Employee, error)
-	FindEmployeeByEmail(ctx context.Context, email string) (*Employee, error)
-	UpdatePasswordByEmail(ctx context.Context, email string, password string) error
+	FindByEmail(ctx context.Context, email string) (*User, error)
+	UpdatePassword(ctx context.Context, userID uint, passwordHash string) error
 	CountActiveEmployee(ctx context.Context) (int64, error)
 	FindAllEmployeeActive(ctx context.Context) ([]Employee, error)
 	FindApprovalUsers(ctx context.Context, permissionApprovalName string) ([]uint, error)
@@ -140,21 +140,28 @@ func (r *repository) FindEmployeeByID(ctx context.Context, id uint) (*Employee, 
 	return &emp, err
 }
 
-func (r *repository) FindEmployeeByEmail(ctx context.Context, email string) (*Employee, error) {
-	db := utils.GetDBFromContext(ctx, r.db)
-	var emp Employee
-	err := db.Preload("User").Where("email = ?", email).First(&emp).Error
-	return &emp, err
+// FindByEmail looks at company admins first, because employees may be given any email.
+func (r *repository) FindByEmail(ctx context.Context, email string) (*User, error) {
+	var users []User
+	err := utils.GetDBFromContext(ctx, r.db).Preload("Employee").
+		Joins("LEFT JOIN employees ON employees.user_id = users.id").
+		Where("users.email = ? OR employees.email = ?", email, email).
+		Order("users.email IS NULL, users.id").
+		Limit(1).
+		Find(&users).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(users) == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return &users[0], nil
 }
 
-func (r *repository) UpdatePasswordByEmail(ctx context.Context, email string, password string) error {
-	db := utils.GetDBFromContext(ctx, r.db)
-	var emp Employee
-	err := db.Preload("User").Where("email = ?", email).First(&emp).Error
-	if err != nil {
-		return err
-	}
-	return db.Model(&User{}).Where("id = ?", emp.User.ID).Update("password_hash", password).Error
+func (r *repository) UpdatePassword(ctx context.Context, userID uint, passwordHash string) error {
+	return utils.GetDBFromContext(ctx, r.db).Model(&User{}).
+		Where("id = ?", userID).
+		Update("password_hash", passwordHash).Error
 }
 
 func (r *repository) CountActiveEmployee(ctx context.Context) (int64, error) {
