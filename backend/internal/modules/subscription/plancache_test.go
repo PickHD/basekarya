@@ -170,3 +170,48 @@ func TestPlanCacheService_InactiveSubscriptionFallsBackToFreeModules(t *testing.
 		}
 	}
 }
+
+func TestPlanCacheService_CheckEmployeeLimit_InactiveUsesFreePlan(t *testing.T) {
+	tests := []struct {
+		name      string
+		status    string
+		employees int
+		want      bool
+	}{
+		{name: "active uses its own plan", status: constants.SubStatusActive, employees: 2, want: true},
+		{name: "pending below the free limit", status: constants.SubStatusPendingPayment, employees: 1, want: true},
+		{name: "pending at the free limit", status: constants.SubStatusPendingPayment, employees: 2, want: false},
+		{name: "expired above the free limit", status: constants.SubStatusExpired, employees: 3, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, mr, db := setupPlanCacheTest(t)
+			defer mr.Close()
+			// The paid plan is unlimited (0).
+			require.NoError(t, db.Exec(`INSERT INTO subscription_plans (id, name, slug, max_employees) VALUES (1, 'Free', 'free', 2), (3, 'Pro', 'pro', 0)`).Error)
+			require.NoError(t, db.Exec(`INSERT INTO companies (id, name, subscription_plan_id, subscription_status) VALUES (1, 'TestCo', 3, ?)`, tt.status).Error)
+			require.NoError(t, db.Exec(`INSERT INTO roles (id, name, company_id) VALUES (1, 'EMPLOYEE', 1)`).Error)
+			for id := 1; id <= tt.employees; id++ {
+				require.NoError(t, db.Exec(`INSERT INTO users (id, company_id, role_id, is_active) VALUES (?, 1, 1, 1)`, id).Error)
+			}
+
+			allowed, err := svc.CheckEmployeeLimit(context.WithValue(context.Background(), constants.CompanyIDContextKey, uint(1)))
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, allowed)
+		})
+	}
+}
+
+func TestPlanCacheService_CheckEmployeeLimit_MissingFreePlanIsNotUnlimited(t *testing.T) {
+	svc, mr, db := setupPlanCacheTest(t)
+	defer mr.Close()
+	require.NoError(t, db.Exec(`INSERT INTO subscription_plans (id, name, slug, max_employees) VALUES (3, 'Pro', 'pro', 0)`).Error)
+	require.NoError(t, db.Exec(`INSERT INTO companies (id, name, subscription_plan_id, subscription_status) VALUES (1, 'TestCo', 3, 'EXPIRED')`).Error)
+
+	allowed, err := svc.CheckEmployeeLimit(context.WithValue(context.Background(), constants.CompanyIDContextKey, uint(1)))
+
+	require.Error(t, err)
+	assert.False(t, allowed)
+}

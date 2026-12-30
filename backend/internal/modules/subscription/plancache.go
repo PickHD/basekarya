@@ -29,13 +29,9 @@ func NewPlanCacheService(db *gorm.DB, redis *infrastructure.RedisClientProvider)
 func (s *PlanCacheService) HasAccess(ctx context.Context, companyID uint, module string) (bool, error) {
 	// The status is always read from the database: a cached plan must not keep
 	// paid modules open after the subscription lapses.
-	var status string
-	err := s.db.WithContext(ctx).Table("companies").
-		Select("subscription_status").
-		Where("id = ?", companyID).
-		Scan(&status).Error
+	status, err := s.subscriptionStatus(ctx, companyID)
 	if err != nil {
-		return false, fmt.Errorf("failed to query subscription status: %w", err)
+		return false, err
 	}
 	if status != constants.SubStatusActive {
 		return moduleInFeatures(constants.PlanModules["free"], module), nil
@@ -76,20 +72,48 @@ func (s *PlanCacheService) HasAccess(ctx context.Context, companyID uint, module
 	return moduleInFeatures(features.Modules, module), nil
 }
 
+func (s *PlanCacheService) subscriptionStatus(ctx context.Context, companyID uint) (string, error) {
+	var status string
+	err := s.db.WithContext(ctx).Table("companies").
+		Select("subscription_status").
+		Where("id = ?", companyID).
+		Scan(&status).Error
+	if err != nil {
+		return "", fmt.Errorf("failed to query subscription status: %w", err)
+	}
+	return status, nil
+}
+
+// CheckEmployeeLimit reports whether the tenant may add another employee.
+// Without an active subscription the limit of the free plan applies; existing
+// employees are not affected.
 func (s *PlanCacheService) CheckEmployeeLimit(ctx context.Context) (bool, error) {
 	companyID := utils.GetCompanyIDFromCtx(ctx)
 	if companyID == 0 {
 		return true, nil
 	}
 
-	var maxEmployees int
-	err := s.db.Table("subscription_plans").
-		Select("subscription_plans.max_employees").
-		Joins("JOIN companies ON companies.subscription_plan_id = subscription_plans.id").
-		Where("companies.id = ?", companyID).
-		Scan(&maxEmployees).Error
+	status, err := s.subscriptionStatus(ctx, companyID)
 	if err != nil {
 		return false, err
+	}
+
+	var maxEmployees int
+	if status == constants.SubStatusActive {
+		err = s.db.Table("subscription_plans").
+			Select("subscription_plans.max_employees").
+			Joins("JOIN companies ON companies.subscription_plan_id = subscription_plans.id").
+			Where("companies.id = ?", companyID).
+			Scan(&maxEmployees).Error
+	} else {
+		// Take reports a missing row, which must not be read as 0 (unlimited).
+		err = s.db.Table("subscription_plans").
+			Select("max_employees").
+			Where("slug = ?", "free").
+			Take(&maxEmployees).Error
+	}
+	if err != nil {
+		return false, fmt.Errorf("failed to query employee limit: %w", err)
 	}
 
 	if maxEmployees == 0 {
