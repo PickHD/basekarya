@@ -47,7 +47,7 @@ docker compose down
 
 ### Backend
 
-- Go 1.25.1
+- Go 1.26
 - Echo v4
 - MySQL 8.0 + GORM
 - MinIO (S3-compatible storage)
