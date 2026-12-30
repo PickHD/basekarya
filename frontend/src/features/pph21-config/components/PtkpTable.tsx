@@ -36,6 +36,7 @@ import { Loader2, Pencil, Percent } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { usePermissions } from "@/hooks/usePermissions";
 import { usePtkpConfigs, usePtkpConfigMutations } from "../hooks/usePph21Config";
 import { PTKP_CODES } from "../types";
 import type { PTKPConfig } from "../types";
@@ -171,6 +172,7 @@ function PtkpEditDialog({
 
 export function PtkpTable() {
   const { data: configs, isLoading } = usePtkpConfigs();
+  const { isPlatformAdmin } = usePermissions();
   const [editingConfig, setEditingConfig] = useState<PTKPConfig | null>(null);
 
   const sortedConfigs = (configs ?? []).sort((a, b) => a.code.localeCompare(b.code));
@@ -197,6 +199,7 @@ export function PtkpTable() {
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         PTKP (Penghasilan Tidak Kena Pajak) annual thresholds used for PPh 21 calculations.
+        {!isPlatformAdmin && " They apply to every company and are managed by the platform."}
       </p>
 
       <div className="hidden md:block">
@@ -206,7 +209,7 @@ export function PtkpTable() {
               <TableHead>Code</TableHead>
               <TableHead>Annual Amount</TableHead>
               <TableHead>Effective Year</TableHead>
-              <TableHead className="w-24 text-right">Actions</TableHead>
+              {isPlatformAdmin && <TableHead className="w-24 text-right">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -215,16 +218,19 @@ export function PtkpTable() {
                 <TableCell className="font-medium">{config.code}</TableCell>
                 <TableCell>Rp {config.annual_amount.toLocaleString("id-ID")}</TableCell>
                 <TableCell>{config.effective_year}</TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setEditingConfig(config)}
-                    className="h-8 w-8"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                </TableCell>
+                {isPlatformAdmin && (
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Edit ${config.code}`}
+                      onClick={() => setEditingConfig(config)}
+                      className="h-8 w-8"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -240,14 +246,17 @@ export function PtkpTable() {
                 <p className="text-base">Rp {config.annual_amount.toLocaleString("id-ID")}</p>
                 <p className="text-sm text-muted-foreground">Year: {config.effective_year}</p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setEditingConfig(config)}
-                className="h-8 w-8 flex-shrink-0"
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
+              {isPlatformAdmin && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Edit ${config.code}`}
+                  onClick={() => setEditingConfig(config)}
+                  className="h-8 w-8 flex-shrink-0"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           </Card>
         ))}

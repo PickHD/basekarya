@@ -15,7 +15,10 @@ func (r *Router) SetupTaxRoutes(e *echo.Group, sub *middleware.SubscriptionMiddl
 	g.PUT("/ter-brackets/:id", r.container.TaxHandler.UpdateTERBracket, r.container.AuthMiddleware.GrantPermission(constants.MANAGE_TAX_CONFIG))
 	g.DELETE("/ter-brackets/:id", r.container.TaxHandler.DeleteTERBracket, r.container.AuthMiddleware.GrantPermission(constants.MANAGE_TAX_CONFIG))
 	g.GET("/ptkp-configs", r.container.TaxHandler.ListPTKPConfigs, r.container.AuthMiddleware.GrantPermission(constants.VIEW_TAX_CONFIG))
-	g.POST("/ptkp-configs", r.container.TaxHandler.CreatePTKPConfig, r.container.AuthMiddleware.GrantPermission(constants.MANAGE_TAX_CONFIG))
-	g.PUT("/ptkp-configs/:id", r.container.TaxHandler.UpdatePTKPConfig, r.container.AuthMiddleware.GrantPermission(constants.MANAGE_TAX_CONFIG))
-	g.DELETE("/ptkp-configs/:id", r.container.TaxHandler.DeletePTKPConfig, r.container.AuthMiddleware.GrantPermission(constants.MANAGE_TAX_CONFIG))
+
+	// PTKP thresholds are set by the government and shared by all companies
+	platformAdmin := middleware.RequirePlatformAdmin(r.container.AuthMiddleware)
+	g.POST("/ptkp-configs", r.container.TaxHandler.CreatePTKPConfig, platformAdmin)
+	g.PUT("/ptkp-configs/:id", r.container.TaxHandler.UpdatePTKPConfig, platformAdmin)
+	g.DELETE("/ptkp-configs/:id", r.container.TaxHandler.DeletePTKPConfig, platformAdmin)
 }

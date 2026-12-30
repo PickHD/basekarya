@@ -1,6 +1,8 @@
 package user
 
 import (
+	"basekarya-backend/internal/modules/department"
+	"basekarya-backend/internal/modules/master"
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
@@ -27,6 +29,8 @@ type Repository interface {
 	FindAllEmployeeActive(ctx context.Context) ([]Employee, error)
 	FindApprovalUsers(ctx context.Context, permissionApprovalName string) ([]uint, error)
 	FindRoleByID(ctx context.Context, id uint) (*rbac.Role, error)
+	DepartmentExists(ctx context.Context, id uint) (bool, error)
+	ShiftExists(ctx context.Context, id uint) (bool, error)
 	FindAllUserIDs(ctx context.Context) ([]uint, error)
 	ForceResetPasswordByCompanyID(ctx context.Context, companyID uint) error
 }
@@ -233,4 +237,22 @@ func (r *repository) FindAllUserIDs(ctx context.Context) ([]uint, error) {
 		return nil, err
 	}
 	return ids, nil
+}
+
+// DepartmentExists is false for departments of another company.
+func (r *repository) DepartmentExists(ctx context.Context, id uint) (bool, error) {
+	return r.exists(ctx, &department.Department{}, id)
+}
+
+// ShiftExists is false for shifts of another company.
+func (r *repository) ShiftExists(ctx context.Context, id uint) (bool, error) {
+	return r.exists(ctx, &master.Shift{}, id)
+}
+
+func (r *repository) exists(ctx context.Context, model any, id uint) (bool, error) {
+	var count int64
+	err := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db).Model(model)).
+		Where("id = ?", id).
+		Count(&count).Error
+	return count > 0, err
 }

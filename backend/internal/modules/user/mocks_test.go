@@ -95,6 +95,16 @@ func (m *mockRepo) IsUserActive(ctx context.Context, userID uint) (bool, error) 
 	return args.Bool(0), args.Error(1)
 }
 
+func (m *mockRepo) DepartmentExists(ctx context.Context, id uint) (bool, error) {
+	args := m.Called(ctx, id)
+	return args.Bool(0), args.Error(1)
+}
+
+func (m *mockRepo) ShiftExists(ctx context.Context, id uint) (bool, error) {
+	args := m.Called(ctx, id)
+	return args.Bool(0), args.Error(1)
+}
+
 func (m *mockRepo) FindRoleByID(ctx context.Context, id uint) (*rbac.Role, error) {
 	args := m.Called(ctx, id)
 	if args.Get(0) == nil {

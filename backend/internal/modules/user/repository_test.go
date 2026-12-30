@@ -416,3 +416,21 @@ func TestRepo_FindAllUserIDs(t *testing.T) {
 		})
 	}
 }
+
+func TestRepo_DepartmentAndShiftExist(t *testing.T) {
+	tdb := setupUserTestDB(t)
+	repo := NewRepository(tdb.DB)
+	seedUserTestData(t, tdb)
+	require.NoError(t, tdb.DB.Create(&department.Department{ID: 2, Name: "Other", CompanyID: 2}).Error)
+	require.NoError(t, tdb.DB.Create(&master.Shift{ID: 2, Name: "Other", StartTime: "09:00", EndTime: "17:00", CompanyID: 2}).Error)
+
+	for id, want := range map[uint]bool{1: true, 2: false, 99: false} {
+		found, err := repo.DepartmentExists(testutil.CtxWithTenant(1, 1, false), id)
+		require.NoError(t, err)
+		assert.Equal(t, want, found, "department %d", id)
+
+		found, err = repo.ShiftExists(testutil.CtxWithTenant(1, 1, false), id)
+		require.NoError(t, err)
+		assert.Equal(t, want, found, "shift %d", id)
+	}
+}

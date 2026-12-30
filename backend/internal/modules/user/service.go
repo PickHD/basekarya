@@ -39,6 +39,13 @@ type service struct {
 	email              EmailProvider
 }
 
+// These mean the ID does not exist in the company of the caller.
+var (
+	ErrRoleNotFound       = errors.New("role not found")
+	ErrDepartmentNotFound = errors.New("department not found")
+	ErrShiftNotFound      = errors.New("shift not found")
+)
+
 // ErrInvalidEmploymentDate means the join date or last working date cannot be used.
 var ErrInvalidEmploymentDate = errors.New("invalid employment date")
 
@@ -252,6 +259,30 @@ func parseEmploymentDate(field, value string) (*time.Time, error) {
 	return &date, nil
 }
 
+// checkPlacement rejects a role, department or shift of another company. An ID of 0 is not checked.
+func (s *service) checkPlacement(ctx context.Context, roleID, departmentID, shiftID uint) error {
+	if roleID > 0 {
+		if _, err := s.repo.FindRoleByID(ctx, roleID); err != nil {
+			return ErrRoleNotFound
+		}
+	}
+	if departmentID > 0 {
+		if found, err := s.repo.DepartmentExists(ctx, departmentID); err != nil {
+			return err
+		} else if !found {
+			return ErrDepartmentNotFound
+		}
+	}
+	if shiftID > 0 {
+		if found, err := s.repo.ShiftExists(ctx, shiftID); err != nil {
+			return err
+		} else if !found {
+			return ErrShiftNotFound
+		}
+	}
+	return nil
+}
+
 func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest) (*CreateEmployeeResponse, error) {
 	if s.subscription != nil {
 		allowed, err := s.subscription.CheckEmployeeLimit(ctx)
@@ -268,6 +299,10 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 		return nil, err
 	}
 
+	if err := s.checkPlacement(ctx, req.RoleID, req.DepartmentID, req.ShiftID); err != nil {
+		return nil, err
+	}
+
 	var generatedUsername string
 
 	err = s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
@@ -279,15 +314,10 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 			return err
 		}
 
-		role, err := s.repo.FindRoleByID(ctx, req.RoleID)
-		if err != nil {
-			return errors.New("role not found")
-		}
-
 		newUser := User{
 			Username:           generatedUsername,
 			PasswordHash:       hashPass,
-			RoleID:             role.ID,
+			RoleID:             req.RoleID,
 			CompanyID:          utils.GetCompanyIDFromCtx(ctx),
 			MustChangePassword: true,
 		}
@@ -356,10 +386,8 @@ func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmploy
 		return errors.New("employee not found")
 	}
 
-	if req.RoleID > 0 {
-		if _, err := s.repo.FindRoleByID(ctx, req.RoleID); err != nil {
-			return errors.New("role not found")
-		}
+	if err := s.checkPlacement(ctx, req.RoleID, req.DepartmentID, req.ShiftID); err != nil {
+		return err
 	}
 
 	if req.FullName != "" {

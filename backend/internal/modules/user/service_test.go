@@ -580,6 +580,8 @@ func TestService_CreateEmployee(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, repo, hasher, _, _, leaveGen, _, sub, email := newTestUserService()
 			tt.setupMocks(repo, hasher, leaveGen, sub, email)
+			repo.On("DepartmentExists", mock.Anything, uint(1)).Return(true, nil)
+			repo.On("ShiftExists", mock.Anything, uint(1)).Return(true, nil)
 
 			resp, err := svc.CreateEmployee(ctx, tt.req)
 
@@ -899,3 +901,56 @@ func TestService_UpdateEmployee_UnknownRole(t *testing.T) {
 	repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
 	repo.AssertNotCalled(t, "UpdateUser", mock.Anything, mock.Anything)
 }
+
+func TestService_RejectsPlacementOutsideTheCompany(t *testing.T) {
+	ctx := testutil.CtxWithTenant(1, 1, false)
+	tests := []struct {
+		name                       string
+		roleErr                    error
+		departmentFound, shiftFound bool
+		departmentErr              error
+		wantErr                    error
+	}{
+		{"role", errors.New("not found"), true, true, nil, ErrRoleNotFound},
+		{"department", nil, false, true, nil, ErrDepartmentNotFound},
+		{"shift", nil, true, false, nil, ErrShiftNotFound},
+		{"lookup fails", nil, false, true, errDatabase, errDatabase},
+	}
+	for _, tt := range tests {
+		setup := func() (Service, *mockRepo) {
+			svc, repo, hasher, _, cache, leaveGen, _, sub, _ := newTestUserService()
+			sub.On("CheckEmployeeLimit", mock.Anything).Return(true, nil)
+			hasher.On("HashPassword", mock.Anything).Return("hashed", nil)
+			leaveGen.On("GenerateInitialBalance", mock.Anything, mock.Anything).Return(nil)
+			cache.On("Del", mock.Anything, mock.Anything).Return(nil)
+			repo.On("FindRoleByID", mock.Anything, uint(3)).Return(&rbac.Role{ID: 3}, tt.roleErr)
+			repo.On("DepartmentExists", mock.Anything, uint(4)).Return(tt.departmentFound, tt.departmentErr)
+			repo.On("ShiftExists", mock.Anything, uint(5)).Return(tt.shiftFound, nil)
+			repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(&Employee{ID: 1, UserID: 10, User: User{ID: 10}}, nil)
+			for _, write := range []string{"CreateUser", "CreateEmployee", "UpdateEmployee", "UpdateUser"} {
+				repo.On(write, mock.Anything, mock.Anything).Return(nil)
+			}
+			return svc, repo
+		}
+
+		t.Run("create with unknown "+tt.name, func(t *testing.T) {
+			svc, repo := setup()
+
+			_, err := svc.CreateEmployee(ctx, &CreateEmployeeRequest{FullName: "Siti", RoleID: 3, DepartmentID: 4, ShiftID: 5})
+
+			require.ErrorIs(t, err, tt.wantErr)
+			repo.AssertNotCalled(t, "CreateUser", mock.Anything, mock.Anything)
+		})
+
+		t.Run("update with unknown "+tt.name, func(t *testing.T) {
+			svc, repo := setup()
+
+			err := svc.UpdateEmployee(ctx, 1, &UpdateEmployeeRequest{RoleID: 3, DepartmentID: 4, ShiftID: 5})
+
+			require.ErrorIs(t, err, tt.wantErr)
+			repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
+		})
+	}
+}
+
+var errDatabase = errors.New("db error")

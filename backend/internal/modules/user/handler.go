@@ -116,6 +116,14 @@ func (h *Handler) GetAllEmployees(ctx echo.Context) error {
 	return response.NewResponses[any](ctx, http.StatusOK, "Success get all employees", data, nil, meta)
 }
 
+// isInvalidEmployee reports whether the caller can fix the error by correcting the request.
+func isInvalidEmployee(err error) bool {
+	return errors.Is(err, ErrInvalidEmploymentDate) ||
+		errors.Is(err, ErrRoleNotFound) ||
+		errors.Is(err, ErrDepartmentNotFound) ||
+		errors.Is(err, ErrShiftNotFound)
+}
+
 func (h *Handler) CreateEmployee(ctx echo.Context) error {
 	var req CreateEmployeeRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -127,7 +135,7 @@ func (h *Handler) CreateEmployee(ctx echo.Context) error {
 	}
 
 	result, err := h.service.CreateEmployee(ctx.Request().Context(), &req)
-	if errors.Is(err, ErrInvalidEmploymentDate) {
+	if isInvalidEmployee(err) {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
 	}
 	if err != nil {
@@ -147,7 +155,7 @@ func (h *Handler) UpdateEmployee(ctx echo.Context) error {
 	}
 
 	err := h.service.UpdateEmployee(ctx.Request().Context(), uint(id), &req)
-	if errors.Is(err, ErrInvalidEmploymentDate) {
+	if isInvalidEmployee(err) {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
 	}
 	if err != nil {
