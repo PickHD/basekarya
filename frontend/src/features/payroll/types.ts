@@ -38,6 +38,11 @@ export interface GeneratePayrollResult {
   warnings: string[];
 }
 
+export interface DeleteDraftsResult {
+  deleted_count: number;
+  warnings: string[];
+}
+
 export interface IncompleteTaxYear {
   employee_id: number;
   employee_name: string;

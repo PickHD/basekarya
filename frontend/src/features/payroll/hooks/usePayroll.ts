@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  DeleteDraftsResult,
   GeneratePayrollPayload,
   GeneratePayrollResult,
   IncompleteTaxYear,
@@ -107,6 +108,48 @@ export const useMarkAsPaid = () => {
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.message || "Gagal update status");
+    },
+  });
+};
+
+export const useDeleteDraftPayroll = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`/payrolls/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["payrolls"] });
+      toast.success("Draft payroll dihapus");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.message || "Gagal menghapus draft payroll");
+    },
+  });
+};
+
+export const useDeleteDraftPayrolls = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (period: { month: number; year: number }) => {
+      const { data } = await api.delete<{ data: DeleteDraftsResult }>(
+        "/payrolls",
+        { params: period },
+      );
+      return data.data;
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["payrolls"] });
+      if (result.deleted_count > 0) {
+        toast.success(`${result.deleted_count} draft payroll dihapus`);
+      } else if (result.warnings.length === 0) {
+        toast.info("Tidak ada draft payroll pada periode ini");
+      }
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.message || "Gagal menghapus draft payroll");
     },
   });
 };

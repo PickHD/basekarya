@@ -16,6 +16,8 @@ func (r *Router) SetupPayrollRoutes(e *echo.Group, sub *middleware.SubscriptionM
 	g.DELETE("/tax-opening-balances/:employee_id", r.container.PayrollHandler.DeleteTaxOpeningBalance, r.container.AuthMiddleware.GrantPermission(constants.GENERATE_PAYROLL))
 	g.GET("/:id", r.container.PayrollHandler.GetDetail, r.container.AuthMiddleware.GrantPermission(constants.VIEW_PAYROLL))
 	g.GET("/:id/download", r.container.PayrollHandler.DownloadPayslipPDF, r.container.AuthMiddleware.GrantPermission(constants.DOWNLOAD_PAYSLIP))
+	g.DELETE("", r.container.PayrollHandler.DeleteDrafts, r.container.AuthMiddleware.GrantPermission(constants.GENERATE_PAYROLL))
+	g.DELETE("/:id", r.container.PayrollHandler.DeleteDraft, r.container.AuthMiddleware.GrantPermission(constants.GENERATE_PAYROLL))
 	g.PUT("/:id/status", r.container.PayrollHandler.MarkAsPaid, r.container.AuthMiddleware.GrantPermission(constants.MARK_AS_PAID))
 	g.POST("/:id/send-email", r.container.PayrollHandler.BlastPayslipEmail, r.container.AuthMiddleware.GrantPermission(constants.SEND_PAYSLIP))
 }

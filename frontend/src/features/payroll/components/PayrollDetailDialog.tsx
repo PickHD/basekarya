@@ -5,16 +5,29 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, CheckCircle2, Printer } from "lucide-react";
+import { Loader2, CheckCircle2, Printer, Trash2 } from "lucide-react";
 import {
   usePayroll,
   useMarkAsPaid,
+  useDeleteDraftPayroll,
   downloadPayslip,
 } from "../hooks/usePayroll";
 import { format } from "date-fns";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/config/permissions";
 
 interface Props {
   payrollId: number | null;
@@ -26,6 +39,8 @@ export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
   const { data: payroll, isLoading } = usePayroll(payrollId);
 
   const { mutate: markAsPaid, isPending: isUpdating } = useMarkAsPaid();
+  const { mutate: deleteDraft, isPending: isDeleting } = useDeleteDraftPayroll();
+  const { hasPermission } = usePermissions();
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat("id-ID", {
@@ -41,6 +56,12 @@ export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
       markAsPaid(payrollId, {
         onSuccess: () => onOpenChange(false),
       });
+    }
+  };
+
+  const handleDelete = () => {
+    if (payrollId) {
+      deleteDraft(payrollId, { onSuccess: () => onOpenChange(false) });
     }
   };
 
@@ -218,11 +239,49 @@ export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
                 Tutup
               </Button>
 
+              {payroll?.status === "DRAFT" &&
+                hasPermission(PERMISSIONS.GENERATE_PAYROLL) && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="text-red-600"
+                        disabled={isDeleting || isUpdating}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" /> Hapus Draft
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Hapus draft payroll?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Draft {payroll.employee_name} periode{" "}
+                          {format(new Date(payroll.period_date), "MMMM yyyy")}{" "}
+                          akan dihapus. Untuk membuatnya lagi, gunakan Generate
+                          Payroll.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>
+                          Batal
+                        </AlertDialogCancel>
+                        <Button
+                          variant="destructive"
+                          onClick={handleDelete}
+                          disabled={isDeleting}
+                        >
+                          Hapus
+                        </Button>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
+
               {payroll?.status === "DRAFT" && (
                 <Button
                   className="bg-green-600 hover:bg-green-700"
                   onClick={handleMarkAsPaid}
-                  disabled={isUpdating || isLoading}
+                  disabled={isUpdating || isDeleting || isLoading}
                 >
                   {isUpdating ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -36,6 +36,7 @@ import {
 } from "@/features/payroll/hooks/usePayroll";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PayrollDetailDialog } from "@/features/payroll/components/PayrollDetailDialog";
+import { DeleteDraftPayrollsDialog } from "@/features/payroll/components/DeleteDraftPayrollsDialog";
 import { TaxOpeningBalanceDialog } from "@/features/payroll/components/TaxOpeningBalanceDialog";
 import { payrollYears } from "@/features/payroll/lib";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -50,6 +51,8 @@ export default function PayrollList() {
 
   const { hasPermission } = usePermissions();
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
+  const [isDeleteDraftsOpen, setIsDeleteDraftsOpen] = useState(false);
+  const hasPeriod = month !== "0" && year !== "0";
   const [isOpeningBalanceOpen, setIsOpeningBalanceOpen] = useState(false);
   const [isDownloading, setIsDownloading] = useState<number | null>(null);
 
@@ -102,6 +105,15 @@ export default function PayrollList() {
         </div>
         {hasPermission(PERMISSIONS.GENERATE_PAYROLL) && (
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="text-red-600"
+              disabled={!hasPeriod}
+              title={hasPeriod ? undefined : "Pilih satu bulan dan tahun dahulu"}
+              onClick={() => setIsDeleteDraftsOpen(true)}
+            >
+              Hapus Draft
+            </Button>
             <Button
               variant="outline"
               onClick={() => setIsOpeningBalanceOpen(true)}
@@ -425,8 +437,21 @@ export default function PayrollList() {
 
       <PayrollDetailDialog
         open={isDetailOpen}
-        onOpenChange={setIsDetailOpen}
+        onOpenChange={(open) => {
+          setIsDetailOpen(open);
+          if (!open) setSelectedPayrollId(null);
+        }}
         payrollId={selectedPayrollId}
+      />
+
+      <DeleteDraftPayrollsDialog
+        open={isDeleteDraftsOpen}
+        onOpenChange={(open) => {
+          setIsDeleteDraftsOpen(open);
+          if (!open) setPage(1);
+        }}
+        month={Number(month)}
+        year={Number(year)}
       />
 
       <PayrollGenerateDialog
