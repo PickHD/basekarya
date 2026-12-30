@@ -79,6 +79,16 @@ export const useLogout = () => {
   return { logout };
 };
 
+const describePasswordResetError = (error: any, fallback: string): string => {
+  if (error.response?.status === 429) {
+    return "Terlalu banyak permintaan. Tunggu beberapa saat, lalu coba lagi.";
+  }
+  const responseData = error.response?.data;
+  if (responseData?.error?.message) return responseData.error.message;
+  if (typeof responseData?.error === "string") return responseData.error;
+  return responseData?.message || fallback;
+};
+
 export const useForgotPassword = () => {
   return useMutation({
     mutationFn: async (payload: ForgotPasswordPayload) => {
@@ -86,19 +96,8 @@ export const useForgotPassword = () => {
       return data;
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-      let description = responseData?.message || "Gagal mengirim OTP";
-
-      if (responseData?.error) {
-         if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
       toast.error("Gagal", {
-        description: description,
+        description: describePasswordResetError(error, "Gagal mengirim OTP"),
       });
     },
   });
@@ -111,19 +110,8 @@ export const useVerifyOTP = () => {
       return data;
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-      let description = responseData?.message || "Gagal verifikasi OTP";
-
-      if (responseData?.error) {
-         if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
       toast.error("Gagal", {
-        description: description,
+        description: describePasswordResetError(error, "Gagal verifikasi OTP"),
       });
     },
   });
@@ -136,19 +124,8 @@ export const useResetPassword = () => {
       return data;
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-      let description = responseData?.message || "Gagal mereset kata sandi";
-
-      if (responseData?.error) {
-         if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
       toast.error("Gagal", {
-        description: description,
+        description: describePasswordResetError(error, "Gagal mereset kata sandi"),
       });
     },
   });

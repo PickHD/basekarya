@@ -42,7 +42,7 @@ export function ForgotPasswordForm() {
     forgotPassword(data, {
       onSuccess: () => {
         toast.success("Berhasil", {
-          description: "Kode verifikasi telah dikirim ke email Anda.",
+          description: "Jika email terdaftar, kode verifikasi akan segera dikirim.",
         });
         navigate("/verify-otp", { state: { email: data.email } });
       },

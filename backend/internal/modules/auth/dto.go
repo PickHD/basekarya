@@ -15,7 +15,8 @@ type SendOrResendOTPRequest struct {
 }
 
 type VerifyOTPRequest struct {
-	Code string `json:"code" validate:"required,len=6"`
+	Email string `json:"email" validate:"required,email"`
+	Code  string `json:"code" validate:"required,len=6"`
 }
 
 type VerifyOTPResponse struct {

@@ -37,7 +37,7 @@ export function ResetPasswordForm() {
   const { mutate: resetPassword, isPending } = useResetPassword();
   const navigate = useNavigate();
   const location = useLocation();
-  const code = location.state?.code;
+  const { email, code } = location.state ?? {};
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -48,12 +48,12 @@ export function ResetPasswordForm() {
   });
 
   const onSubmit = (data: FormValues) => {
-    if (!code) {
+    if (!email || !code) {
       toast.error("Error", { description: "Sesi tidak valid." });
       return;
     }
     
-    resetPassword({ code, password: data.password }, {
+    resetPassword({ email, code, password: data.password }, {
       onSuccess: () => {
         toast.success("Berhasil", {
           description: "Kata sandi Anda telah berhasil direset.",
@@ -63,7 +63,7 @@ export function ResetPasswordForm() {
     });
   };
 
-  if (!code) {
+  if (!email || !code) {
     return (
       <div className="text-center">
         <p className="text-red-500 mb-4">Sesi tidak valid atau telah kadaluarsa.</p>

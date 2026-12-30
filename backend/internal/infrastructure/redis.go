@@ -50,6 +50,17 @@ func (r *RedisClientProvider) Del(ctx context.Context, key string) error {
 	return r.Client.Del(ctx, key).Err()
 }
 
+// Incr counts up a key that expires after the window that starts with the first count.
+func (r *RedisClientProvider) Incr(ctx context.Context, key string, window time.Duration) (int64, error) {
+	pipe := r.Client.TxPipeline()
+	pipe.SetNX(ctx, key, 0, window)
+	count := pipe.Incr(ctx, key)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return 0, err
+	}
+	return count.Val(), nil
+}
+
 func (r *RedisClientProvider) FlushDB(ctx context.Context) error {
 	return r.Client.FlushDB(ctx).Err()
 }
