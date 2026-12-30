@@ -52,14 +52,19 @@ export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
     }
   };
 
-  const allowances =
-    payroll?.details?.filter((d) => d.type === "ALLOWANCE") || [];
-  const deductions =
-    payroll?.details?.filter((d) => d.type === "DEDUCTION") || [];
+  // Employer-paid lines are not part of the payroll totals, so list them separately.
+  const details = payroll?.details ?? [];
+  const employerPaid = details.filter((d) => d.is_employer_borne);
+  const allowances = details.filter(
+    (d) => d.type === "ALLOWANCE" && !d.is_employer_borne,
+  );
+  const deductions = details.filter(
+    (d) => d.type === "DEDUCTION" && !d.is_employer_borne,
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-4">
             <span>Rincian Slip Gaji</span>
@@ -171,6 +176,30 @@ export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
                 </span>
               </div>
             </div>
+
+            {employerPaid.length > 0 && (
+              <section aria-labelledby="employer-paid-heading">
+                <h4
+                  id="employer-paid-heading"
+                  className="font-semibold text-slate-700"
+                >
+                  DITANGGUNG PERUSAHAAN
+                </h4>
+                <p className="mb-3 border-b pb-2 text-xs text-slate-500">
+                  Tidak termasuk take home pay.
+                </p>
+                <div className="space-y-2 text-sm">
+                  {employerPaid.map((item) => (
+                    <div key={item.id} className="flex justify-between">
+                      <span className="text-slate-600">{item.title}</span>
+                      <span className="font-medium">
+                        {formatCurrency(item.amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
 
