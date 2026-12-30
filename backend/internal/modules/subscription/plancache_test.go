@@ -37,6 +37,9 @@ func setupPlanCacheTest(t *testing.T) (*PlanCacheService, *miniredis.Miniredis, 
 	err = db.Exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, company_id INTEGER, role_id INTEGER, is_active INTEGER, created_at DATETIME, updated_at DATETIME)`).Error
 	require.NoError(t, err)
 
+	err = db.Exec(`CREATE TABLE employees (id INTEGER PRIMARY KEY, user_id INTEGER, company_id INTEGER)`).Error
+	require.NoError(t, err)
+
 	err = db.Exec(`CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT, company_id INTEGER, created_at DATETIME, updated_at DATETIME)`).Error
 	require.NoError(t, err)
 
@@ -137,6 +140,7 @@ func TestPlanCacheService_CheckEmployeeLimit(t *testing.T) {
 	db.Exec(`INSERT INTO companies (id, name, subscription_plan_id, subscription_status) VALUES (1, 'TestCo', 1, 'ACTIVE')`)
 	db.Exec(`INSERT INTO roles (id, name, company_id) VALUES (1, 'EMPLOYEE', 1)`)
 	db.Exec(`INSERT INTO users (id, company_id, role_id, is_active) VALUES (1, 1, 1, 1), (2, 1, 1, 1), (3, 1, 1, 1)`)
+	db.Exec(`INSERT INTO employees (id, user_id, company_id) VALUES (1, 1, 1), (2, 2, 1), (3, 3, 1)`)
 
 	ctx := context.WithValue(context.Background(), constants.CompanyIDContextKey, uint(1))
 
@@ -194,6 +198,7 @@ func TestPlanCacheService_CheckEmployeeLimit_InactiveUsesFreePlan(t *testing.T) 
 			require.NoError(t, db.Exec(`INSERT INTO roles (id, name, company_id) VALUES (1, 'EMPLOYEE', 1)`).Error)
 			for id := 1; id <= tt.employees; id++ {
 				require.NoError(t, db.Exec(`INSERT INTO users (id, company_id, role_id, is_active) VALUES (?, 1, 1, 1)`, id).Error)
+				require.NoError(t, db.Exec(`INSERT INTO employees (id, user_id, company_id) VALUES (?, ?, 1)`, id, id).Error)
 			}
 
 			allowed, err := svc.CheckEmployeeLimit(context.WithValue(context.Background(), constants.CompanyIDContextKey, uint(1)))
@@ -214,4 +219,55 @@ func TestPlanCacheService_CheckEmployeeLimit_MissingFreePlanIsNotUnlimited(t *te
 
 	require.Error(t, err)
 	assert.False(t, allowed)
+}
+
+func TestPlanCacheService_CheckEmployeeLimit_CountsEveryActiveEmployee(t *testing.T) {
+	tests := []struct {
+		name string
+		// users: id, company, role and active flag; employees: id, user and company.
+		users, employees string
+		want             bool
+	}{
+		{
+			name:      "custom roles count",
+			users:     `(1, 1, 1, 1), (2, 1, 2, 1)`,
+			employees: `(1, 1, 1), (2, 2, 1)`,
+			want:      false,
+		},
+		{
+			name:      "the owner account without an employee record does not count",
+			users:     `(1, 1, 1, 1), (2, 1, 3, 1)`,
+			employees: `(1, 1, 1)`,
+			want:      true,
+		},
+		{
+			name:      "inactive employees do not count",
+			users:     `(1, 1, 1, 1), (2, 1, 2, 0)`,
+			employees: `(1, 1, 1), (2, 2, 1)`,
+			want:      true,
+		},
+		{
+			name:      "employees of other companies do not count",
+			users:     `(1, 1, 1, 1), (2, 2, 4, 1)`,
+			employees: `(1, 1, 1), (2, 2, 2)`,
+			want:      true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, mr, db := setupPlanCacheTest(t)
+			defer mr.Close()
+			require.NoError(t, db.Exec(`INSERT INTO subscription_plans (id, name, slug, max_employees) VALUES (1, 'Free', 'free', 2)`).Error)
+			require.NoError(t, db.Exec(`INSERT INTO companies (id, name, subscription_plan_id, subscription_status) VALUES (1, 'TestCo', 1, 'ACTIVE')`).Error)
+			require.NoError(t, db.Exec(`INSERT INTO roles (id, name, company_id) VALUES (1, 'EMPLOYEE', 1), (2, 'HR', 1), (3, 'SUPERADMIN', 1), (4, 'EMPLOYEE', 2)`).Error)
+			require.NoError(t, db.Exec(`INSERT INTO users (id, company_id, role_id, is_active) VALUES `+tt.users).Error)
+			require.NoError(t, db.Exec(`INSERT INTO employees (id, user_id, company_id) VALUES `+tt.employees).Error)
+
+			allowed, err := svc.CheckEmployeeLimit(context.WithValue(context.Background(), constants.CompanyIDContextKey, uint(1)))
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, allowed)
+		})
+	}
 }

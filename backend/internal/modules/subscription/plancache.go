@@ -121,9 +121,9 @@ func (s *PlanCacheService) CheckEmployeeLimit(ctx context.Context) (bool, error)
 	}
 
 	var count int64
-	err = s.db.Table("users").
-		Joins("JOIN roles ON roles.id = users.role_id").
-		Where("users.company_id = ? AND roles.name = ? AND users.is_active = ?", companyID, "EMPLOYEE", true).
+	err = s.db.Table("employees").
+		Joins("JOIN users ON users.id = employees.user_id").
+		Where("employees.company_id = ? AND users.is_active = ?", companyID, true).
 		Count(&count).Error
 	if err != nil {
 		return false, err
