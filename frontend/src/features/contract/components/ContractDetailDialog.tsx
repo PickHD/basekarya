@@ -10,6 +10,7 @@ import type { Contract } from "../types";
 import { FileText, Download, Calendar, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useContractDetail } from "../hooks/useContract";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface Props {
   open: boolean;
@@ -19,7 +20,7 @@ interface Props {
 
 export function ContractDetailDialog({ open, onOpenChange, contract }: Props) {
   // Fetch the full detail (includes notes + attachment_url) since the list only returns summary fields
-  const { data: fullDetail, isLoading } = useContractDetail(contract?.id ?? null);
+  const { data: fullDetail, isLoading, isLoadingError, error, refetch } = useContractDetail(contract?.id ?? null);
 
   const data = fullDetail ?? contract;
 
@@ -42,6 +43,8 @@ export function ContractDetailDialog({ open, onOpenChange, contract }: Props) {
           <div className="flex justify-center items-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
           </div>
+        ) : isLoadingError ? (
+          <LoadError error={error} onRetry={refetch} />
         ) : !data ? (
           <div className="py-10 text-center text-slate-500">Data not found.</div>
         ) : (

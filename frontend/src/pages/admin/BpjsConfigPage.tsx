@@ -3,11 +3,12 @@ import { BpjsConfigCard } from "@/features/bpjs-config/components/BpjsConfigCard
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { BPJSComponentType, BPJSRateConfig } from "@/features/bpjs-config/types";
 import { Loader2, HeartPulse } from "lucide-react";
+import { LoadError } from "@/components/shared/LoadError";
 
 const BPJS_TYPES: BPJSComponentType[] = ["KESEHATAN", "JHT", "JKK", "JKM", "JP"];
 
 export default function BpjsConfigPage() {
-  const { data: configs, isLoading } = useBpjsConfigs();
+  const { data: configs, isLoading, isLoadingError, error, refetch } = useBpjsConfigs();
   const { createMutation, updateMutation, deleteMutation } = useBpjsConfigMutations();
 
   const findConfig = (type: BPJSComponentType): BPJSRateConfig | undefined =>
@@ -33,6 +34,8 @@ export default function BpjsConfigPage() {
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : !configs || configs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
               <HeartPulse className="h-12 w-12 mb-2" />

@@ -28,6 +28,7 @@ import {
 } from "@/features/finance/hooks/useFinance";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface FinanceTransactionDetailDialogProps {
   open: boolean;
@@ -40,7 +41,7 @@ export function FinanceTransactionDetailDialog({
   onOpenChange,
   transactionId,
 }: FinanceTransactionDetailDialogProps) {
-  const { data, isLoading } = useFinanceTransaction(transactionId?.toString() || "");
+  const { data, isLoading, isLoadingError, error, refetch } = useFinanceTransaction(transactionId?.toString() || "");
   const { mutate: actionMutate, isPending } = useFinanceAction();
   const { hasPermission } = usePermissions();
 
@@ -113,6 +114,8 @@ export function FinanceTransactionDetailDialog({
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : data ? (
             <div className="grid gap-6 py-4">
               <div className="bg-slate-50 p-4 rounded-lg border flex flex-col sm:flex-row justify-between items-start gap-4">

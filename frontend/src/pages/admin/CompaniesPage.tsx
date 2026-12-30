@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
+import { LoadError } from "@/components/shared/LoadError";
 
 function StatusBadge({ status }: { status: string }) {
   return (
@@ -61,7 +62,7 @@ export default function CompaniesPage() {
   const [newStatus, setNewStatus] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const { data, isLoading } = useCompanies(search);
+  const { data, isLoading, isLoadingError, error, refetch } = useCompanies(search);
   const updateStatus = useUpdateCompanyStatus();
 
   const companies = data?.data || [];
@@ -110,6 +111,8 @@ export default function CompaniesPage() {
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : isLoadingError ? (
+        <LoadError error={error} onRetry={refetch} />
       ) : companies.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           Tidak ada perusahaan ditemukan

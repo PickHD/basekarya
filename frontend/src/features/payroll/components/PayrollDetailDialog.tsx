@@ -28,6 +28,7 @@ import {
 import { format } from "date-fns";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface Props {
   payrollId: number | null;
@@ -36,7 +37,7 @@ interface Props {
 }
 
 export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
-  const { data: payroll, isLoading } = usePayroll(payrollId);
+  const { data: payroll, isLoading, isLoadingError, error, refetch } = usePayroll(payrollId);
 
   const { mutate: markAsPaid, isPending: isUpdating } = useMarkAsPaid();
   const { mutate: deleteDraft, isPending: isDeleting } = useDeleteDraftPayroll();
@@ -101,7 +102,9 @@ export function PayrollDetailDialog({ payrollId, open, onOpenChange }: Props) {
           </DialogTitle>
         </DialogHeader>
 
-        {isLoading || !payroll ? (
+        {isLoadingError ? (
+          <LoadError error={error} onRetry={refetch} />
+        ) : isLoading || !payroll ? (
           <div className="flex h-60 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
           </div>

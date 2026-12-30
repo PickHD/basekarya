@@ -19,6 +19,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PaginationControls } from "@/components/shared/PaginationControls";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function ContractListPage() {
   const { hasPermission } = usePermissions();
@@ -34,7 +35,7 @@ export default function ContractListPage() {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [editingEmployeeId, setEditingEmployeeId] = useState<number | null>(null);
 
-  const { data, isLoading } = useContracts({
+  const { data, isLoading, isLoadingError, error, refetch } = useContracts({
     page,
     limit: 10,
     search: debouncedSearch,
@@ -142,12 +143,16 @@ export default function ContractListPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <ContractList
-            data={data?.data || []}
-            isLoading={isLoading}
-            onView={handleView}
-            onEdit={handleEdit}
-          />
+          {isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
+          ) : (
+            <ContractList
+              data={data?.data || []}
+              isLoading={isLoading}
+              onView={handleView}
+              onEdit={handleEdit}
+            />
+          )}
           {data?.meta && (
             <PaginationControls
               meta={{

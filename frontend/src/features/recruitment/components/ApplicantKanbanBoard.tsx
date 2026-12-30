@@ -22,6 +22,7 @@ import { useApplicants, useUpdateApplicantStage } from "../hooks/useApplicant";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
 import type { Applicant, ApplicantStage, KanbanBoard } from "../types";
+import { LoadError } from "@/components/shared/LoadError";
 
 const STAGES: { key: ApplicantStage; label: string; color: string; headerColor: string }[] = [
   {
@@ -62,7 +63,7 @@ interface Props {
 
 export function ApplicantKanbanBoard({ requisitionId }: Props) {
   const { hasPermission } = usePermissions();
-  const { data: board, isLoading } = useApplicants(requisitionId);
+  const { data: board, isLoading, isLoadingError, error, refetch } = useApplicants(requisitionId);
   const { mutate: updateStage } = useUpdateApplicantStage();
 
   const [activeApplicant, setActiveApplicant] = useState<Applicant | null>(null);
@@ -84,6 +85,8 @@ export function ApplicantKanbanBoard({ requisitionId }: Props) {
       </div>
     );
   }
+
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
 
   const kanban: KanbanBoard = board ?? {
     SCREENING: [],

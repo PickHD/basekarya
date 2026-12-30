@@ -25,6 +25,7 @@ import { StatusBadge } from "./StatusBadge";
 import { useLoan, useLoanAction } from "@/features/loan/hooks/useLoan";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface LoanDetailDialogProps {
   open: boolean;
@@ -37,7 +38,7 @@ export function LoanDetailDialog({
   onOpenChange,
   loanId,
 }: LoanDetailDialogProps) {
-  const { data, isLoading } = useLoan(loanId?.toString() || "");
+  const { data, isLoading, isLoadingError, error, refetch } = useLoan(loanId?.toString() || "");
   const { mutate: actionMutate, isPending } = useLoanAction();
   const { hasPermission } = usePermissions();
 
@@ -114,6 +115,8 @@ export function LoanDetailDialog({
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : data ? (
             <div className="grid gap-6 py-4">
               <div className="bg-slate-50 p-4 rounded-lg border flex justify-between items-start">

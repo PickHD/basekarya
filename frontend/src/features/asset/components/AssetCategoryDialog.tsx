@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/table";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { LoadError } from "@/components/shared/LoadError";
 
 const categorySchema = z.object({
   name: z.string().min(1, "Nama kategori harus diisi"),
@@ -43,7 +44,7 @@ const categorySchema = z.object({
 });
 
 export function AssetCategoryDialog({ open, onOpenChange }: AssetCategoryFormDialogProps) {
-  const { data: categories, isLoading } = useAssetCategories();
+  const { data: categories, isLoading, isLoadingError, error, refetch } = useAssetCategories();
   const { mutate: createMutate, isPending: isCreating } = useCreateAssetCategory();
   const { mutate: updateMutate, isPending: isUpdating } = useUpdateAssetCategory();
   const { mutate: deleteMutate } = useDeleteAssetCategory();
@@ -163,6 +164,12 @@ export function AssetCategoryDialog({ open, onOpenChange }: AssetCategoryFormDia
                 <TableRow>
                   <TableCell colSpan={2} className="text-center py-4">
                     <Loader2 className="animate-spin h-5 w-5 text-blue-600 mx-auto" />
+                  </TableCell>
+                </TableRow>
+              ) : isLoadingError ? (
+                <TableRow>
+                  <TableCell colSpan={2}>
+                    <LoadError error={error} onRetry={refetch} />
                   </TableCell>
                 </TableRow>
               ) : categories?.length === 0 ? (

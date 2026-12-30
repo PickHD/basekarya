@@ -24,6 +24,7 @@ import { useOnboardingWorkflows } from "@/features/onboarding/hooks/useOnboardin
 import type { OnboardingWorkflowList } from "@/features/onboarding/types";
 import { PaginationControls } from "@/components/shared/PaginationControls";
 import { useDebounce } from "@/hooks/useDebounce";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface Props {
   onView: (workflow: OnboardingWorkflowList) => void;
@@ -39,7 +40,7 @@ export function OnboardingWorkflowList({ onView, onCreateNew, canCreate }: Props
 
   const debouncedSearch = useDebounce(search, 500);
 
-  const { data, isLoading } = useOnboardingWorkflows({ search: debouncedSearch, status, page, limit });
+  const { data, isLoading, isLoadingError, error, refetch } = useOnboardingWorkflows({ search: debouncedSearch, status, page, limit });
   const workflows: OnboardingWorkflowList[] = data?.data ?? [];
   const meta = data?.meta;
 
@@ -83,6 +84,8 @@ export function OnboardingWorkflowList({ onView, onCreateNew, canCreate }: Props
         <div className="flex items-center justify-center py-8">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+      ) : isLoadingError ? (
+        <LoadError error={error} onRetry={refetch} />
       ) : workflows.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
           <GraduationCap className="h-12 w-12 mb-2" />

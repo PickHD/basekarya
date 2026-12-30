@@ -30,6 +30,7 @@ import {
 import { FinanceTransactionDetailDialog } from "./FinanceTransactionDetailDialog";
 import { FinanceTransactionCreateDialog } from "./FinanceTransactionCreateDialog";
 import { FinanceCategoryManager } from "./FinanceCategoryManager";
+import { LoadError } from "@/components/shared/LoadError";
 
 export const FinanceTransactionList = () => {
   const { hasPermission } = usePermissions();
@@ -42,6 +43,9 @@ export const FinanceTransactionList = () => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isLoadingError,
+    error,
+    refetch,
   } = useFinanceTransactions({
     limit: 10,
     status: statusFilter,
@@ -174,6 +178,8 @@ export const FinanceTransactionList = () => {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

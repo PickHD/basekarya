@@ -32,6 +32,7 @@ import {
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
 import { useNavigate } from "react-router-dom";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface RequisitionDetailDialogProps {
   open: boolean;
@@ -53,7 +54,7 @@ export function RequisitionDetailDialog({
   const { mutate: closeRequisition, isPending: isClosing } =
     useCloseRequisition();
 
-  const { data: requisition, isLoading } = useRequisitionDetail(requisitionId);
+  const { data: requisition, isLoading, isLoadingError, error, refetch } = useRequisitionDetail(requisitionId);
 
   const [actionType, setActionType] = useState<
     "APPROVE" | "REJECT" | "CLOSE" | "SUBMIT" | null
@@ -149,6 +150,8 @@ export function RequisitionDetailDialog({
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : requisition ? (
             <div className="space-y-6 py-4">
               <div className="bg-slate-50 p-4 rounded-lg border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

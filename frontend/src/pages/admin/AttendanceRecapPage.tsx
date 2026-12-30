@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatsCards } from "@/features/admin/components/StatsCards";
 import { PaginationControls } from "@/components/shared/PaginationControls";
 import { useDebounce } from "@/hooks/useDebounce";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function AttendanceRecapPage() {
   const now = new Date();
@@ -46,10 +47,10 @@ export default function AttendanceRecapPage() {
 
   const debouncedSearch = useDebounce(search, 500);
 
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage, isLoadingError, error, refetch } =
     useAttendanceRecap(startDate, endDate, debouncedSearch);
 
-  const { data: statsData, isLoading: statsLoading } = useDashboardStats();
+  const stats = useDashboardStats();
 
   const allRecaps = data?.pages.flatMap((page) => page.data) || [];
 
@@ -80,7 +81,11 @@ export default function AttendanceRecapPage() {
         </Button>
       </div>
 
-      <StatsCards data={statsData} isLoading={statsLoading} />
+      {stats.isLoadingError ? (
+        <LoadError error={stats.error} onRetry={stats.refetch} />
+      ) : (
+        <StatsCards data={stats.data} isLoading={stats.isLoading} />
+      )}
 
       <Card>
         <CardHeader>
@@ -133,6 +138,8 @@ export default function AttendanceRecapPage() {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

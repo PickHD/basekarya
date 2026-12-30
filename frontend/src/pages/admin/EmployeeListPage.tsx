@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PaginationControls } from "@/components/shared/PaginationControls";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function EmployeeListPage() {
   const [page, setPage] = useState(1);
@@ -43,7 +44,7 @@ export default function EmployeeListPage() {
 
   const debouncedSearch = useDebounce(search, 500);
 
-  const { data, isLoading } = useAllEmployees(page, debouncedSearch);
+  const { data, isLoading, isLoadingError, error, refetch } = useAllEmployees(page, debouncedSearch);
   const { createMutation, updateMutation, deleteMutation } =
     useEmployeeMutations();
 
@@ -122,6 +123,8 @@ export default function EmployeeListPage() {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

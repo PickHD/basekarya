@@ -24,13 +24,14 @@ import { PERMISSIONS } from "@/config/permissions";
 import { useAssetAssignments } from "@/features/asset/hooks/useAsset";
 import { AssetAssignmentDetailDialog } from "./AssetAssignmentDetailDialog";
 import { AssetAssignmentCreateDialog } from "./AssetAssignmentCreateDialog";
+import { LoadError } from "@/components/shared/LoadError";
 
 export const AssetAssignmentList = () => {
   const { hasPermission } = usePermissions();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
 
-  const { data, isLoading } = useAssetAssignments({
+  const { data, isLoading, isLoadingError, error, refetch } = useAssetAssignments({
     page,
     limit: 10,
     status: statusFilter,
@@ -107,6 +108,8 @@ export const AssetAssignmentList = () => {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

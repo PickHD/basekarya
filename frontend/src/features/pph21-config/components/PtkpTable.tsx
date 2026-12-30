@@ -40,6 +40,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { usePtkpConfigs, usePtkpConfigMutations } from "../hooks/usePph21Config";
 import { PTKP_CODES } from "../types";
 import type { PTKPConfig } from "../types";
+import { LoadError } from "@/components/shared/LoadError";
 
 const formSchema = z.object({
   code: z.string().min(1, "Kode wajib diisi"),
@@ -171,7 +172,7 @@ function PtkpEditDialog({
 }
 
 export function PtkpTable() {
-  const { data: configs, isLoading } = usePtkpConfigs();
+  const { data: configs, isLoading, isLoadingError, error, refetch } = usePtkpConfigs();
   const { isPlatformAdmin } = usePermissions();
   const [editingConfig, setEditingConfig] = useState<PTKPConfig | null>(null);
 
@@ -184,6 +185,8 @@ export function PtkpTable() {
       </div>
     );
   }
+
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
 
   if (sortedConfigs.length === 0) {
     return (

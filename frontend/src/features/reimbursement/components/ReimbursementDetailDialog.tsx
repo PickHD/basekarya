@@ -28,6 +28,7 @@ import {
   useReimbursement,
   useReimbursementAction,
 } from "@/features/reimbursement/hooks/useReimbursement";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface ReimbursementDetailDialogProps {
   open: boolean;
@@ -40,7 +41,7 @@ export function ReimbursementDetailDialog({
   onOpenChange,
   reimbursementId,
 }: ReimbursementDetailDialogProps) {
-  const { data, isLoading } = useReimbursement(
+  const { data, isLoading, isLoadingError, error, refetch } = useReimbursement(
     reimbursementId?.toString() || "",
   );
   const { mutate: actionMutate, isPending } = useReimbursementAction();
@@ -123,6 +124,8 @@ export function ReimbursementDetailDialog({
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : data ? (
             <div className="grid gap-6 py-4">
               <div className="bg-slate-50 p-4 rounded-lg border flex justify-between items-start">

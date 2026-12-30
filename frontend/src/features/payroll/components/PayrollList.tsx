@@ -42,6 +42,7 @@ import { payrollYears } from "@/features/payroll/lib";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
 import { SendEmailAction } from "@/features/payroll/components/SendEmailAction";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function PayrollList() {
   const [page, setPage] = useState(1);
@@ -58,7 +59,7 @@ export default function PayrollList() {
 
   const debouncedSearch = useDebounce(search, 500);
 
-  const { data, isLoading, isError } = usePayrolls({
+  const { data, isLoading, isLoadingError, error, refetch } = usePayrolls({
     page,
     limit: 10,
     month: Number(month),
@@ -218,13 +219,10 @@ export default function PayrollList() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ) : isError ? (
+                ) : isLoadingError ? (
                   <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="h-24 text-center text-red-500"
-                    >
-                      Failed to load data.
+                    <TableCell colSpan={5}>
+                      <LoadError error={error} onRetry={refetch} />
                     </TableCell>
                   </TableRow>
                 ) : data?.data.length === 0 ? (
@@ -326,6 +324,8 @@ export default function PayrollList() {
               <div className="flex justify-center py-10">
                 <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
               </div>
+            ) : isLoadingError ? (
+              <LoadError error={error} onRetry={refetch} />
             ) : data?.data.length === 0 ? (
               <div className="text-center py-10 text-slate-500 border rounded-md">
                 <div className="flex flex-col items-center justify-center gap-2">

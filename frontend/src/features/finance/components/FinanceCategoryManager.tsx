@@ -34,6 +34,7 @@ import {
   useUpdateFinanceCategory,
   useDeleteFinanceCategory,
 } from "@/features/finance/hooks/useFinanceCategory";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface FinanceCategoryManagerProps {
   open: boolean;
@@ -47,7 +48,7 @@ const categorySchema = z.object({
 });
 
 export function FinanceCategoryManager({ open, onOpenChange }: FinanceCategoryManagerProps) {
-  const { data: categories, isLoading } = useFinanceCategories();
+  const { data: categories, isLoading, isLoadingError, error, refetch } = useFinanceCategories();
   const { mutate: createCat, isPending: isCreating } = useCreateFinanceCategory();
   const { mutate: updateCat, isPending: isUpdating } = useUpdateFinanceCategory();
   const { mutate: deleteCat, isPending: isDeleting } = useDeleteFinanceCategory();
@@ -205,6 +206,8 @@ export function FinanceCategoryManager({ open, onOpenChange }: FinanceCategoryMa
             <div className="flex justify-center py-6">
               <Loader2 className="animate-spin h-6 w-6 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

@@ -27,13 +27,14 @@ import { ReimbursementDetailDialog } from "./ReimbursementDetailDialog";
 import { ReimbursementFormDialog } from "./ReimbursementCreateDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
+import { LoadError } from "@/components/shared/LoadError";
 
 export const ReimbursementList = () => {
   const { hasPermission } = usePermissions();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
 
-  const { data, isLoading } = useReimbursements({
+  const { data, isLoading, isLoadingError, error, refetch } = useReimbursements({
     page: page,
     limit: 10,
     status: statusFilter,
@@ -140,6 +141,8 @@ export const ReimbursementList = () => {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

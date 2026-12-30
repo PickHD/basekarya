@@ -32,6 +32,7 @@ import { useAsset, useUpdateAsset, useAssetCategories } from "@/features/asset/h
 import type { AssetDetailDialogProps, Asset } from "@/features/asset/types";
 import { AssetStatusBadge, AssetConditionBadge } from "./StatusBadge";
 import type { AssetCategory } from "@/features/asset/types";
+import { LoadError } from "@/components/shared/LoadError";
 
 const updateAssetSchema = z.object({
   asset_category_id: z.string().optional(),
@@ -197,7 +198,7 @@ function AssetEditForm({
 }
 
 export function AssetDetailDialog({ open, onOpenChange, assetId }: AssetDetailDialogProps) {
-  const { data, isLoading } = useAsset(assetId?.toString() || "");
+  const { data, isLoading, isLoadingError, error, refetch } = useAsset(assetId?.toString() || "");
   const { mutate: updateMutate, isPending: isUpdating } = useUpdateAsset();
   const { data: categories } = useAssetCategories();
 
@@ -241,6 +242,8 @@ export function AssetDetailDialog({ open, onOpenChange, assetId }: AssetDetailDi
           <div className="flex justify-center py-10">
             <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
           </div>
+        ) : isLoadingError ? (
+          <LoadError error={error} onRetry={refetch} />
         ) : data ? (
           <div className="grid gap-6 py-4">
             <div className="bg-slate-50 p-4 rounded-lg border">

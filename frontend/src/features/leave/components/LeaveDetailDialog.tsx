@@ -28,6 +28,7 @@ import {
 } from "@/features/leave/hooks/useLeave";
 import { format } from "date-fns";
 import { LeaveStatusBadge } from "@/features/leave/components/LeaveStatusBadge";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface LeaveDetailDialogProps {
   open: boolean;
@@ -40,7 +41,7 @@ export function LeaveDetailDialog({
   onOpenChange,
   leaveId,
 }: LeaveDetailDialogProps) {
-  const { data, isLoading } = useLeaveDetail(leaveId?.toString() || "");
+  const { data, isLoading, isLoadingError, error, refetch } = useLeaveDetail(leaveId?.toString() || "");
   const { mutate: actionMutate, isPending } = useLeaveAction();
   const { hasPermission } = usePermissions();
 
@@ -110,6 +111,8 @@ export function LeaveDetailDialog({
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : data ? (
             <div className="space-y-6 py-4">
               <div className="bg-slate-50 p-4 rounded-lg border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
