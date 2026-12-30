@@ -48,6 +48,24 @@ func (m *mockRepo) UpdateStatus(ctx context.Context, id uint, status constants.P
 	return m.Called(ctx, id, status).Error(0)
 }
 
+func (m *mockRepo) FindTaxRecords(ctx context.Context, year int) ([]TaxRecord, error) {
+	args := m.Called(ctx, year)
+	return args.Get(0).([]TaxRecord), args.Error(1)
+}
+
+func (m *mockRepo) FindTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalance, error) {
+	args := m.Called(ctx, year)
+	return args.Get(0).([]TaxOpeningBalance), args.Error(1)
+}
+
+func (m *mockRepo) SaveTaxOpeningBalance(ctx context.Context, balance *TaxOpeningBalance) error {
+	return m.Called(ctx, balance).Error(0)
+}
+
+func (m *mockRepo) DeleteTaxOpeningBalance(ctx context.Context, employeeID uint, year int) error {
+	return m.Called(ctx, employeeID, year).Error(0)
+}
+
 type mockUserProvider struct{ mock.Mock }
 
 func (m *mockUserProvider) FindAllEmployeeActive(ctx context.Context) ([]user.Employee, error) {
@@ -135,6 +153,14 @@ func (m *mockTaxProvider) CalculateTER(ctx context.Context, gross float64, statu
 	return args.Get(0).(*tax.PPh21Result), args.Error(1)
 }
 
+func (m *mockTaxProvider) CalculateAnnual(ctx context.Context, in tax.AnnualTaxInput) (*tax.AnnualSettlement, error) {
+	args := m.Called(ctx, in)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*tax.AnnualSettlement), args.Error(1)
+}
+
 type mockBPJSProvider struct{ mock.Mock }
 
 func (m *mockBPJSProvider) CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]bpjs.BPJSComponent, error) {
@@ -186,6 +212,19 @@ func (m *mockService) MarkAsPaid(ctx context.Context, id uint) error {
 
 func (m *mockService) BlastPayslipEmail(ctx context.Context, id uint) error {
 	return m.Called(ctx, id).Error(0)
+}
+
+func (m *mockService) ListTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalanceResponse, error) {
+	args := m.Called(ctx, year)
+	return args.Get(0).([]TaxOpeningBalanceResponse), args.Error(1)
+}
+
+func (m *mockService) SaveTaxOpeningBalance(ctx context.Context, req *TaxOpeningBalanceRequest) error {
+	return m.Called(ctx, req).Error(0)
+}
+
+func (m *mockService) DeleteTaxOpeningBalance(ctx context.Context, employeeID uint, year int) error {
+	return m.Called(ctx, employeeID, year).Error(0)
 }
 
 func newTestService() (Service, *mockRepo, *mockUserProvider, *mockReimbursementProvider, *mockAttendanceProvider, *mockCompanyProvider, *mockNotificationProvider, *testutil.MockTransactionManager, *mockEmailProvider, *mockLoanProvider, *mockOvertimeProvider) {

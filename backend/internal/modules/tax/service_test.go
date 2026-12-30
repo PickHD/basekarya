@@ -4,7 +4,6 @@ import (
 	"basekarya-backend/pkg/constants"
 	"context"
 	"errors"
-	"math"
 	"testing"
 	"time"
 
@@ -130,6 +129,7 @@ func TestCalculateTER_NoBrackets(t *testing.T) {
 	_, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "no TER brackets found")
+	assert.ErrorIs(t, err, ErrRatesNotFound)
 	m.AssertExpectations(t)
 }
 
@@ -146,7 +146,7 @@ func TestCalculateTER_RepoError(t *testing.T) {
 	m.AssertExpectations(t)
 }
 
-func TestDerivePTKPCode(t *testing.T) {
+func TestPTKPCode(t *testing.T) {
 	tests := []struct {
 		status     constants.MaritalStatus
 		dependents int
@@ -161,9 +161,10 @@ func TestDerivePTKPCode(t *testing.T) {
 		{constants.MaritalStatusMarried, 2, "K/2"},
 		{constants.MaritalStatusMarried, 3, "K/3"},
 		{constants.MaritalStatusMarried, 5, "K/3"},
+		{"", 2, "TK/2"},
 	}
 	for _, tt := range tests {
-		result := derivePTKPCode(tt.status, tt.dependents)
+		result := PTKPCode(tt.status, tt.dependents)
 		assert.Equal(t, tt.expected, result, "status=%s deps=%d", tt.status, tt.dependents)
 	}
 }
@@ -218,23 +219,6 @@ func TestFindTERRate(t *testing.T) {
 	}
 }
 
-func TestCalculateBiayaJabatanMonthly(t *testing.T) {
-	tests := []struct {
-		gross    float64
-		expected float64
-	}{
-		{0, 0},
-		{5000000, 250000},
-		{10000000, 500000},
-		{20000000, 500000},
-		{50000000, 500000},
-	}
-	for _, tt := range tests {
-		result := calculateBiayaJabatanMonthly(tt.gross)
-		assert.Equal(t, tt.expected, result, "gross=%.0f", tt.gross)
-	}
-}
-
 func TestCalculateProgressiveTax(t *testing.T) {
 	tests := []struct {
 		pkp      float64
@@ -254,84 +238,112 @@ func TestCalculateProgressiveTax(t *testing.T) {
 	}
 }
 
-func TestReconcileAnnual(t *testing.T) {
-	m := newMockRepo()
-	svc := NewService(m)
-	ctx := context.Background()
-
+// The cases are the worked examples in the annex of PMK 168/2023.
+func TestCalculateAnnual_RegulationExamples(t *testing.T) {
 	ptkps := []PTKPConfig{
-		{Code: "TK/0", AnnualAmount: 54000000, EffectiveYear: 2026},
-		{Code: "K/0", AnnualAmount: 58500000, EffectiveYear: 2026},
-		{Code: "K/1", AnnualAmount: 63000000, EffectiveYear: 2026},
+		{Code: "TK/0", AnnualAmount: 54000000, EffectiveYear: 2024},
+		{Code: "K/0", AnnualAmount: 58500000, EffectiveYear: 2024},
 	}
-	m.On("FindPTKPByYear", ctx, 2026).Return(ptkps, nil)
-
-	grossAnnual := 200000000.0
-	monthlyDetails := []MonthlyTaxEntry{
-		{Month: 1, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 2, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 3, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 4, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 5, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 6, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 7, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 8, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 9, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 10, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 11, GrossIncome: 16000000, PPh21Paid: 80000},
-		{Month: 12, GrossIncome: 16000000, PPh21Paid: 80000},
+	tests := []struct {
+		name string
+		in   AnnualTaxInput
+		want AnnualSettlement
+	}{
+		{
+			// Example I.1. Zakat has the same effect as the pension contribution, so the
+			// two are added up: 1,200,000 + 2,400,000.
+			name: "full year",
+			in:   AnnualTaxInput{Year: 2024, PTKPCode: "K/0", Months: 12, Gross: 450960000, PensionContribution: 3600000, TaxPaid: 50120000},
+			want: AnnualSettlement{
+				Gross: 450960000, BiayaJabatan: 6000000, PensionContribution: 3600000, PTKP: 58500000,
+				PKP: 382860000, TaxPayable: 64715000, TaxPaid: 50120000, TaxDue: 14595000,
+			},
+		},
+		{
+			name: "joined in September", // example I.2.1.1
+			in:   AnnualTaxInput{Year: 2024, PTKPCode: "TK/0", Months: 4, Gross: 62000000, PensionContribution: 400000, TaxPaid: 3255000},
+			want: AnnualSettlement{
+				Gross: 62000000, BiayaJabatan: 2000000, PensionContribution: 400000, PTKP: 54000000,
+				PKP: 5600000, TaxPayable: 280000, TaxPaid: 3255000, TaxDue: -2975000,
+			},
+		},
+		{
+			name: "left after August", // example I.2.2.1
+			in:   AnnualTaxInput{Year: 2024, PTKPCode: "TK/0", Months: 8, Gross: 140000000, PensionContribution: 800000, TaxPaid: 9800000},
+			want: AnnualSettlement{
+				Gross: 140000000, BiayaJabatan: 4000000, PensionContribution: 800000, PTKP: 54000000,
+				PKP: 81200000, TaxPayable: 6180000, TaxPaid: 9800000, TaxDue: -3620000,
+			},
+		},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := newMockRepo()
+			m.On("FindPTKPByYear", mock.Anything, 2024).Return(ptkps, nil)
 
-	result, err := svc.ReconcileAnnual(ctx, 2026, "K/1", grossAnnual, monthlyDetails)
-	assert.NoError(t, err)
+			got, err := NewService(m).CalculateAnnual(context.Background(), tt.in)
 
-	assert.Equal(t, grossAnnual, result.GrossAnnual)
-
-	expectedBiayaJabatan := math.Min(grossAnnual*0.05, 6000000)
-	assert.Equal(t, expectedBiayaJabatan, result.BiayaJabatan)
-
-	assert.Equal(t, float64(63000000), result.PTKP)
-
-	expectedPKP := math.Floor((grossAnnual - expectedBiayaJabatan - 63000000) / 1000) * 1000
-	assert.Equal(t, expectedPKP, result.PKP)
-
-	expectedTaxPayable := calculateProgressiveTax(expectedPKP)
-	assert.Equal(t, expectedTaxPayable, result.TaxPayable)
-
-	expectedTERPaidYTD := 12.0 * 80000.0
-	assert.Equal(t, expectedTERPaidYTD, result.TERPaidYTD)
-
-	assert.Equal(t, expectedTaxPayable-expectedTERPaidYTD, result.Delta)
-	m.AssertExpectations(t)
+			assert.NoError(t, err)
+			assert.Equal(t, &tt.want, got)
+		})
+	}
 }
 
-func TestReconcileAnnual_PTKPNotFound(t *testing.T) {
+func TestCalculateAnnual_IncomeBelowPTKPRefundsAllTax(t *testing.T) {
 	m := newMockRepo()
-	svc := NewService(m)
-	ctx := context.Background()
+	m.On("FindPTKPByYear", mock.Anything, 2026).Return([]PTKPConfig{{Code: "TK/0", AnnualAmount: 54000000}}, nil)
 
-	m.On("FindPTKPByYear", ctx, 2026).Return([]PTKPConfig{}, nil)
+	got, err := NewService(m).CalculateAnnual(context.Background(), AnnualTaxInput{Year: 2026, PTKPCode: "TK/0", Months: 2, Gross: 20000000, TaxPaid: 200000})
 
-	grossAnnual := 200000000.0
-	monthlyDetails := []MonthlyTaxEntry{}
-	result, err := svc.ReconcileAnnual(ctx, 2026, "K/1", grossAnnual, monthlyDetails)
 	assert.NoError(t, err)
-	assert.Equal(t, float64(0), result.PTKP)
-	m.AssertExpectations(t)
+	assert.Zero(t, got.PKP)
+	assert.Zero(t, got.TaxPayable)
+	assert.Equal(t, float64(-200000), got.TaxDue)
 }
 
-func TestReconcileAnnual_RepoError(t *testing.T) {
+func TestCalculateAnnual_RoundsTaxableIncomeDownToThousands(t *testing.T) {
 	m := newMockRepo()
-	svc := NewService(m)
-	ctx := context.Background()
+	m.On("FindPTKPByYear", mock.Anything, 2026).Return([]PTKPConfig{{Code: "TK/0", AnnualAmount: 54000000}}, nil)
 
-	m.On("FindPTKPByYear", ctx, 2026).Return(nil, errors.New("db error"))
+	got, err := NewService(m).CalculateAnnual(context.Background(), AnnualTaxInput{Year: 2026, PTKPCode: "TK/0", Months: 12, Gross: 120001999})
 
-	monthlyDetails := []MonthlyTaxEntry{}
-	_, err := svc.ReconcileAnnual(ctx, 2026, "K/1", 200000000, monthlyDetails)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "failed to find PTKP configs")
-	m.AssertExpectations(t)
+	assert.NoError(t, err)
+	assert.Equal(t, float64(60001000), got.PKP)
+	assert.Equal(t, float64(3000150), got.TaxPayable)
+}
+
+func TestCalculateAnnual_UsesLatestPTKP(t *testing.T) {
+	m := newMockRepo()
+	m.On("FindPTKPByYear", mock.Anything, 2027).Return([]PTKPConfig{
+		{Code: "TK/0", AnnualAmount: 54000000, EffectiveYear: 2024},
+		{Code: "TK/0", AnnualAmount: 60000000, EffectiveYear: 2026},
+	}, nil)
+
+	got, err := NewService(m).CalculateAnnual(context.Background(), AnnualTaxInput{Year: 2027, PTKPCode: "TK/0", Months: 12, Gross: 120000000})
+
+	assert.NoError(t, err)
+	assert.Equal(t, float64(60000000), got.PTKP)
+}
+
+func TestCalculateAnnual_PTKPNotFound(t *testing.T) {
+	m := newMockRepo()
+	m.On("FindPTKPByYear", mock.Anything, 2026).Return([]PTKPConfig{}, nil)
+
+	_, err := NewService(m).CalculateAnnual(context.Background(), AnnualTaxInput{Year: 2026, PTKPCode: "K/1", Months: 12, Gross: 200000000})
+
+	assert.ErrorIs(t, err, ErrRatesNotFound)
+	assert.ErrorContains(t, err, "K/1")
+	assert.ErrorContains(t, err, "2026")
+}
+
+func TestCalculateAnnual_RepoError(t *testing.T) {
+	m := newMockRepo()
+	m.On("FindPTKPByYear", mock.Anything, 2026).Return(nil, errors.New("db error"))
+
+	_, err := NewService(m).CalculateAnnual(context.Background(), AnnualTaxInput{Year: 2026, PTKPCode: "K/1", Months: 12})
+
+	assert.ErrorContains(t, err, "failed to find PTKP configs")
+	assert.NotErrorIs(t, err, ErrRatesNotFound)
 }
 
 func TestService_CRUD_TERBracket(t *testing.T) {

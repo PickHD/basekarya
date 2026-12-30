@@ -8,29 +8,30 @@ type PPh21Result struct {
 	MonthlyPPh21 float64 `json:"monthly_pph21"`
 }
 
+// AnnualTaxInput holds an employee's totals for the months worked in a year, including
+// the month being settled.
+type AnnualTaxInput struct {
+	Year     int
+	PTKPCode string
+	// Months worked in the year, which limits the occupational expense deduction.
+	Months int
+	Gross  float64
+	// PensionContribution is the employee's own JHT and JP contribution.
+	PensionContribution float64
+	// TaxPaid is the PPh 21 withheld in the months before the one being settled.
+	TaxPaid float64
+}
+
 type AnnualSettlement struct {
-	GrossAnnual  float64 `json:"gross_annual"`
-	BiayaJabatan float64 `json:"biaya_jabatan"`
-	PTKP         float64 `json:"ptkp"`
-	PKP          float64 `json:"pkp"`
-	TaxPayable   float64 `json:"tax_payable"`
-	TERPaidYTD   float64 `json:"ter_paid_ytd"`
-	Delta        float64 `json:"delta"`
-}
-
-type Form1721A1 struct {
-	Year             int               `json:"year"`
-	EmployeeName     string            `json:"employee_name"`
-	NPWP             string            `json:"npwp"`
-	PTKPCode         string            `json:"ptkp_code"`
-	Settlement       AnnualSettlement  `json:"settlement"`
-	MonthlyBreakdown []MonthlyTaxEntry `json:"monthly_breakdown"`
-}
-
-type MonthlyTaxEntry struct {
-	Month       int     `json:"month"`
-	GrossIncome float64 `json:"gross_income"`
-	PPh21Paid   float64 `json:"pph21_paid"`
+	Gross               float64 `json:"gross"`
+	BiayaJabatan        float64 `json:"biaya_jabatan"`
+	PensionContribution float64 `json:"pension_contribution"`
+	PTKP                float64 `json:"ptkp"`
+	PKP                 float64 `json:"pkp"`
+	TaxPayable          float64 `json:"tax_payable"`
+	TaxPaid             float64 `json:"tax_paid"`
+	// TaxDue is withheld in the settled month. A negative amount is refunded.
+	TaxDue float64 `json:"tax_due"`
 }
 
 type TERBracketFilter struct {

@@ -25,6 +25,7 @@ func setupPayrollTestDB(t *testing.T) *testutil.TestDB {
 		&user.Employee{},
 		&Payroll{},
 		&PayrollDetail{},
+		&TaxOpeningBalance{},
 	)
 	t.Cleanup(tdb.Close)
 	return tdb
@@ -264,4 +265,65 @@ func TestRepo_UpdateStatus(t *testing.T) {
 	p, err := repo.FindByID(ctx, 1)
 	require.NoError(t, err)
 	assert.Equal(t, constants.PayrollStatusPaid, p.Status)
+}
+
+func TestRepository_FindTaxRecords(t *testing.T) {
+	db := setupPayrollTestDB(t)
+	repo := NewRepository(db.DB)
+	create := func(companyID, employeeID uint, year int, month time.Month, tax float64) {
+		require.NoError(t, db.DB.Create(&Payroll{
+			CompanyID: companyID, EmployeeID: employeeID, PeriodDate: time.Date(year, month, 1, 0, 0, 0, 0, time.Local),
+			TaxableGross: 100, PensionContribution: 3, PPh21Amount: tax, IsTaxSettlement: month == time.December,
+		}).Error)
+	}
+	create(1, 1, 2025, time.December, 1)
+	create(1, 1, 2026, time.January, 2)
+	create(1, 1, 2026, time.December, -4)
+	create(1, 1, 2027, time.January, 8)
+	create(2, 2, 2026, time.March, 16)
+
+	records, err := repo.FindTaxRecords(testutil.CtxWithTenant(1, 1, false), 2026)
+
+	require.NoError(t, err)
+	require.Len(t, records, 2)
+	assert.Equal(t, uint(1), records[0].EmployeeID)
+	assert.Equal(t, time.January, records[0].PeriodDate.Month())
+	assert.Equal(t, float64(100), records[0].TaxableGross)
+	assert.Equal(t, float64(3), records[0].PensionContribution)
+	assert.Equal(t, float64(2), records[0].PPh21Amount)
+	assert.False(t, records[0].IsTaxSettlement)
+	assert.Equal(t, float64(-4), records[1].PPh21Amount)
+	assert.True(t, records[1].IsTaxSettlement)
+}
+
+func TestRepository_TaxOpeningBalance(t *testing.T) {
+	db := setupPayrollTestDB(t)
+	repo := NewRepository(db.DB)
+	ctx, otherCompany := testutil.CtxWithTenant(1, 1, false), testutil.CtxWithTenant(2, 2, false)
+
+	require.NoError(t, repo.SaveTaxOpeningBalance(ctx, &TaxOpeningBalance{CompanyID: 1, EmployeeID: 1, Year: 2026, FromMonth: 1, UntilMonth: 3, TaxableGross: 10, PPh21Amount: 1}))
+	require.NoError(t, repo.SaveTaxOpeningBalance(ctx, &TaxOpeningBalance{CompanyID: 1, EmployeeID: 1, Year: 2025, FromMonth: 1, UntilMonth: 2, TaxableGross: 5}))
+	// Saving again replaces the balance of that year.
+	require.NoError(t, repo.SaveTaxOpeningBalance(ctx, &TaxOpeningBalance{CompanyID: 1, EmployeeID: 1, Year: 2026, FromMonth: 2, UntilMonth: 6, TaxableGross: 20, PensionContribution: 2, PPh21Amount: 0}))
+
+	balances, err := repo.FindTaxOpeningBalances(ctx, 2026)
+	require.NoError(t, err)
+	require.Len(t, balances, 1)
+	got := balances[0]
+	assert.Equal(t, []int{2, 6}, []int{got.FromMonth, got.UntilMonth})
+	assert.Equal(t, []float64{20, 2, 0}, []float64{got.TaxableGross, got.PensionContribution, got.PPh21Amount})
+
+	balances, err = repo.FindTaxOpeningBalances(otherCompany, 2026)
+	require.NoError(t, err)
+	assert.Empty(t, balances)
+
+	require.NoError(t, repo.DeleteTaxOpeningBalance(otherCompany, 1, 2026))
+	balances, _ = repo.FindTaxOpeningBalances(ctx, 2026)
+	assert.Len(t, balances, 1, "another company cannot delete it")
+
+	require.NoError(t, repo.DeleteTaxOpeningBalance(ctx, 1, 2026))
+	balances, _ = repo.FindTaxOpeningBalances(ctx, 2026)
+	assert.Empty(t, balances)
+	balances, _ = repo.FindTaxOpeningBalances(ctx, 2025)
+	assert.Len(t, balances, 1)
 }

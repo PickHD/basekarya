@@ -8,12 +8,42 @@ import (
 type GenerateRequest struct {
 	Month int `json:"month" validate:"required,min=1,max=12"`
 	Year  int `json:"year" validate:"required,min=2024"`
+	// AllowIncompleteYear confirms that employees with missing months did not work for the
+	// company in those months.
+	AllowIncompleteYear bool `json:"allow_incomplete_year"`
+}
+
+type IncompleteTaxYear struct {
+	EmployeeID    uint   `json:"employee_id"`
+	EmployeeName  string `json:"employee_name"`
+	EmployeeNIK   string `json:"employee_nik"`
+	MissingMonths []int  `json:"missing_months"`
+}
+
+type TaxOpeningBalanceRequest struct {
+	EmployeeID          uint     `json:"employee_id" validate:"required"`
+	Year                int      `json:"year" validate:"required,min=2024"`
+	FromMonth           int      `json:"from_month" validate:"required,min=1,max=11"`
+	UntilMonth          int      `json:"until_month" validate:"required,max=11,gtefield=FromMonth"`
+	TaxableGross        float64  `json:"taxable_gross" validate:"required,gt=0"`
+	PensionContribution *float64 `json:"pension_contribution" validate:"required,gte=0"`
+	PPh21Amount         *float64 `json:"pph21_amount" validate:"required,gte=0"`
+}
+
+// TaxOpeningBalanceResponse lists an employee with their opening balance, if there is one.
+type TaxOpeningBalanceResponse struct {
+	EmployeeID   uint               `json:"employee_id"`
+	EmployeeName string             `json:"employee_name"`
+	EmployeeNIK  string             `json:"employee_nik"`
+	Balance      *TaxOpeningBalance `json:"balance"`
 }
 
 type GenerateResponse struct {
 	SuccessCount int `json:"success_count"`
 	Month        int `json:"month"`
 	Year         int `json:"year"`
+	// Warnings are problems that did not stop the payroll but need attention.
+	Warnings []string `json:"warnings"`
 }
 
 type PayrollFilter struct {

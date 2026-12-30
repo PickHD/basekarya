@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"basekarya-backend/internal/modules/department"
 	"basekarya-backend/internal/modules/master"
@@ -741,4 +742,62 @@ func TestService_DeleteEmployee(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestService_UpdateEmployee_LastWorkingDate(t *testing.T) {
+	ctx := testutil.CtxWithTenant(1, 1, false)
+	current := time.Date(2026, 8, 31, 0, 0, 0, 0, time.Local)
+	text := func(v string) *string { return &v }
+	tests := []struct {
+		name string
+		in   *string
+		want string
+	}{
+		{"set", text("2026-09-15"), "2026-09-15"},
+		{"left out keeps it", nil, "2026-08-31"},
+		{"empty clears it", text(""), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, repo, _, _, cache, _, _, _, _ := newTestUserService()
+			emp := &Employee{ID: 1, UserID: 1, LastWorkingDate: &current}
+			repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(emp, nil)
+			repo.On("UpdateEmployee", mock.Anything, emp).Return(nil)
+			cache.On("Del", mock.Anything, mock.Anything).Return(nil)
+
+			require.NoError(t, svc.UpdateEmployee(ctx, 1, &UpdateEmployeeRequest{LastWorkingDate: tt.in}))
+
+			got := ""
+			if emp.LastWorkingDate != nil {
+				got = emp.LastWorkingDate.Format(time.DateOnly)
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	t.Run("invalid", func(t *testing.T) {
+		svc, repo, _, _, _, _, _, _, _ := newTestUserService()
+		repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(&Employee{ID: 1}, nil)
+
+		err := svc.UpdateEmployee(ctx, 1, &UpdateEmployeeRequest{LastWorkingDate: text("15-09-2026")})
+
+		require.ErrorIs(t, err, ErrInvalidLastWorkingDate)
+		repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
+	})
+}
+
+func TestService_GetAllEmployees_LastWorkingDate(t *testing.T) {
+	last := time.Date(2026, 8, 31, 0, 0, 0, 0, time.Local)
+	svc, repo, _, _, _, _, _, _, _ := newTestUserService()
+	repo.On("FindAllEmployees", mock.Anything, 1, 10, "").Return([]User{
+		{ID: 1, Role: &rbac.Role{ID: 1}, Employee: &Employee{ID: 1, LastWorkingDate: &last}},
+		{ID: 2, Role: &rbac.Role{ID: 1}, Employee: &Employee{ID: 2}},
+	}, int64(2), nil)
+
+	list, _, err := svc.GetAllEmployees(testutil.CtxWithTenant(1, 1, false), 1, 10, "")
+
+	require.NoError(t, err)
+	require.NotNil(t, list[0].LastWorkingDate)
+	assert.Equal(t, "2026-08-31", *list[0].LastWorkingDate)
+	assert.Nil(t, list[1].LastWorkingDate)
 }

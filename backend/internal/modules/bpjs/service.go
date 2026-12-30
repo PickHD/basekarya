@@ -3,6 +3,7 @@ package bpjs
 import (
 	"basekarya-backend/pkg/utils"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -21,13 +22,16 @@ type service struct{ repo Repository }
 
 func NewService(repo Repository) Service { return &service{repo} }
 
+// ErrRatesNotFound means no BPJS rates are configured for the period.
+var ErrRatesNotFound = errors.New("rates not configured")
+
 func (s *service) CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]BPJSComponent, error) {
 	configs, err := s.repo.FindAllActive(ctx, effectiveDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get BPJS configs: %w", err)
 	}
 	if len(configs) == 0 {
-		return nil, fmt.Errorf("no BPJS rates found for %s", effectiveDate.Format(time.DateOnly))
+		return nil, fmt.Errorf("%w: no BPJS rates found for %s", ErrRatesNotFound, effectiveDate.Format(time.DateOnly))
 	}
 
 	seen := make(map[string]bool)

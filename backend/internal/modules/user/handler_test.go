@@ -467,3 +467,15 @@ func TestHandler_DeleteEmployee(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_UpdateEmployee_InvalidLastWorkingDate(t *testing.T) {
+	svc := new(mockService)
+	svc.On("UpdateEmployee", mock.Anything, uint(1), mock.Anything).Return(ErrInvalidLastWorkingDate)
+	at := testutil.NewAPITest(t, http.MethodPut, "/api/employees/1", map[string]string{"last_working_date": "x"}).
+		WithPathParams(map[string]string{"id": "1"})
+
+	rec, err := at.Execute(NewHandler(svc).UpdateEmployee)
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}

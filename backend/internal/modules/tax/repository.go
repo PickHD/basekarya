@@ -103,9 +103,11 @@ func (r *repository) ListTERBrackets(ctx context.Context, filter TERBracketFilte
 	return brackets, total, nil
 }
 
+// FindPTKPByYear returns the amounts in force in a year, oldest first. An amount stays in
+// force until a later year replaces it.
 func (r *repository) FindPTKPByYear(ctx context.Context, year int) ([]PTKPConfig, error) {
 	var configs []PTKPConfig
-	err := utils.GetDBFromContext(ctx, r.db).Where("effective_year = ?", year).Find(&configs).Error
+	err := utils.GetDBFromContext(ctx, r.db).Where("effective_year <= ?", year).Order("effective_year ASC, id ASC").Find(&configs).Error
 	return configs, err
 }
 

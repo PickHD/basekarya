@@ -69,6 +69,7 @@ const formSchema = z.object({
   position: z.string().min(1, "Position is required"),
   marital_status: z.string().min(1, "marital status is required"),
   dependents_count: z.string().min(1, "dependents count is required"),
+  last_working_date: z.string(),
 });
 
 interface EmployeeFormDialogProps {
@@ -105,6 +106,7 @@ export function EmployeeFormDialog({
       position: "",
       marital_status: "",
       dependents_count: "0",
+      last_working_date: "",
     },
   });
 
@@ -126,6 +128,7 @@ export function EmployeeFormDialog({
           position: employeeToEdit.position,
           marital_status: employeeToEdit.marital_status,
           dependents_count: String(employeeToEdit.dependents_count ?? 0),
+          last_working_date: employeeToEdit.last_working_date ?? "",
         });
       } else {
         form.reset({
@@ -139,6 +142,7 @@ export function EmployeeFormDialog({
           position: "",
           marital_status: "",
           dependents_count: "0",
+          last_working_date: "",
         });
       }
     }
@@ -173,6 +177,7 @@ export function EmployeeFormDialog({
                 position: values.position,
                 marital_status: values.marital_status,
                 dependents_count: Number(values.dependents_count),
+                ...(isEdit && { last_working_date: values.last_working_date }),
               };
               onSubmit(payload);
             })}
@@ -415,6 +420,27 @@ export function EmployeeFormDialog({
                 </FormItem>
               )}
             />
+
+            {isEdit && (
+              <FormField
+                control={form.control}
+                name="last_working_date"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Last Working Date</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} />
+                    </FormControl>
+                    <p className="text-xs text-slate-500">
+                      Fill this in before generating the payroll of the last
+                      month. That payroll settles the PPh 21 of the year, and
+                      later months are skipped.
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <DialogFooter>
               <Button type="submit" disabled={isLoading}>

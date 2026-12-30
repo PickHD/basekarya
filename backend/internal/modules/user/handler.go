@@ -1,6 +1,7 @@
 package user
 
 import (
+	"errors"
 	"fmt"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
@@ -143,6 +144,9 @@ func (h *Handler) UpdateEmployee(ctx echo.Context) error {
 	}
 
 	err := h.service.UpdateEmployee(ctx.Request().Context(), uint(id), &req)
+	if errors.Is(err, ErrInvalidLastWorkingDate) {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+	}
 	if err != nil {
 		logger.Errorw("failed to update employee: ", err)
 

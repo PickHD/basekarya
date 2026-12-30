@@ -3,6 +3,7 @@ package payroll
 import (
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/modules/bpjs"
+	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
@@ -24,6 +25,9 @@ type Service interface {
 	GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf, *Payroll, error)
 	MarkAsPaid(ctx context.Context, id uint) error
 	BlastPayslipEmail(ctx context.Context, id uint) error
+	ListTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalanceResponse, error)
+	SaveTaxOpeningBalance(ctx context.Context, req *TaxOpeningBalanceRequest) error
+	DeleteTaxOpeningBalance(ctx context.Context, employeeID uint, year int) error
 }
 
 type service struct {
@@ -101,12 +105,52 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 	// PPh 21 and BPJS use the rates in force on the last day of the payroll period
 	rateDate := periodDate.AddDate(0, 1, -1)
 
+	var taxYears map[uint]taxYear
+	if s.taxProv != nil {
+		if taxYears, err = s.findTaxYears(ctx, req.Year); err != nil {
+			return nil, err
+		}
+	}
+
 	var payrollsToInsert []Payroll
+	var incomplete []IncompleteTaxYear
+	warnings := []string{}
 
 	for _, emp := range employees {
 		// if already exist on this year & month, skip
 		if existingPayrollMap[emp.ID] {
 			continue
+		}
+
+		year := taxYears[emp.ID]
+		alreadyLeft, leavesThisMonth := employmentEnd(emp, periodDate)
+		if alreadyLeft {
+			last := emp.LastWorkingDate
+			if len(year.payrolls) > 0 && last.Year() == req.Year && !year.settledFrom(int(last.Month())) {
+				warnings = append(warnings, fmt.Sprintf("%s left in %s, but PPh 21 was not settled in that month's payroll",
+					emp.FullName, monthName(req.Year, int(last.Month()))))
+			}
+			continue
+		}
+		if year.settledFrom(req.Month) {
+			warnings = append(warnings, fmt.Sprintf("%s was skipped for %s, because PPh 21 was already settled in a later month",
+				emp.FullName, monthName(req.Year, req.Month)))
+			continue
+		}
+		if year.coveredByOpeningBalance(req.Month) {
+			return nil, fmt.Errorf("%w: the opening balance of %s already covers %s",
+				ErrInvalidTaxData, emp.FullName, monthName(req.Year, req.Month))
+		}
+
+		// the last tax month of the year settles the tax of the whole year
+		settlesTax := s.taxProv != nil && (req.Month == int(time.December) || leavesThisMonth)
+		if settlesTax && !req.AllowIncompleteYear {
+			if missing := year.missingMonths(req.Month); len(missing) > 0 {
+				incomplete = append(incomplete, IncompleteTaxYear{
+					EmployeeID: emp.ID, EmployeeName: emp.FullName, EmployeeNIK: emp.NIK, MissingMonths: missing,
+				})
+				continue
+			}
 		}
 
 		// take data with O(1) lookup
@@ -149,16 +193,32 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 
 		// reimbursements repay the employee's expenses, so they are not income
 		taxableGross := baseSalary + overtimeAmount
+		var pensionContribution float64
 		for _, c := range bpjsComponents {
 			if !c.IsEmployerBorne {
 				bpjsEmployeeTotal += c.EmployeeAmount
 			}
 			taxableGross += c.TaxableAmount()
+			pensionContribution += c.PensionContribution()
 		}
 
-		// Calculate PPh 21 TER
+		// Calculate PPh 21, negative when overpaid tax is returned to the employee
 		var pph21Amount float64
-		if s.taxProv != nil {
+		if settlesTax {
+			paid := year.totals()
+			result, err := s.taxProv.CalculateAnnual(ctx, tax.AnnualTaxInput{
+				Year:                req.Year,
+				PTKPCode:            tax.PTKPCode(emp.MaritalStatus, emp.DependentsCount),
+				Months:              paid.months + 1,
+				Gross:               paid.gross + taxableGross,
+				PensionContribution: paid.pensionContribution + pensionContribution,
+				TaxPaid:             paid.taxPaid,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("failed to settle PPh 21 for employee %s: %w", emp.FullName, err)
+			}
+			pph21Amount = result.TaxDue
+		} else if s.taxProv != nil {
 			result, err := s.taxProv.CalculateTER(ctx, taxableGross, emp.MaritalStatus, emp.DependentsCount, rateDate)
 			if err != nil {
 				return nil, fmt.Errorf("failed to calculate PPh 21 for employee %s: %w", emp.FullName, err)
@@ -168,8 +228,9 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 
 		// calculate net salary
 		latePenaltyAmount := float64(totalLateMinutes * constants.PenaltyPerMinuteLate)
-		totalAllowance := baseSalary + reimburseAmount + overtimeAmount
-		totalDeduction := latePenaltyAmount + loanAmount + pph21Amount + bpjsEmployeeTotal
+		taxDeduction, taxRefund := max(pph21Amount, 0), max(-pph21Amount, 0)
+		totalAllowance := baseSalary + reimburseAmount + overtimeAmount + taxRefund
+		totalDeduction := latePenaltyAmount + loanAmount + taxDeduction + bpjsEmployeeTotal
 		netSalary := totalAllowance - totalDeduction
 
 		// construct object
@@ -183,8 +244,14 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 			TotalAllowance: totalAllowance,
 			TotalDeduction: totalDeduction,
 			NetSalary:      netSalary,
-			Status:         constants.PayrollStatusDraft,
-			Details:        []PayrollDetail{},
+
+			TaxableGross:        taxableGross,
+			PensionContribution: pensionContribution,
+			PPh21Amount:         pph21Amount,
+			IsTaxSettlement:     settlesTax,
+
+			Status:  constants.PayrollStatusDraft,
+			Details: []PayrollDetail{},
 		}
 
 		payroll.Details = append(payroll.Details, PayrollDetail{
@@ -248,14 +315,30 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		}
 
 		// PPh 21
-		if pph21Amount > 0 {
+		if taxDeduction > 0 {
 			code := "PPH21"
+			group := "TAX"
+			title := "PPh 21"
+			if settlesTax {
+				title = "PPh 21 (Perhitungan Tahunan)"
+			}
+			payroll.Details = append(payroll.Details, PayrollDetail{
+				CompanyID: companyID,
+				Title:     title,
+				Type:      constants.DetailTypeDeduction,
+				Amount:    taxDeduction,
+				Code:      &code,
+				Group:     &group,
+			})
+		}
+		if taxRefund > 0 {
+			code := "PPH21_REFUND"
 			group := "TAX"
 			payroll.Details = append(payroll.Details, PayrollDetail{
 				CompanyID: companyID,
-				Title:     "PPh 21",
-				Type:      constants.DetailTypeDeduction,
-				Amount:    pph21Amount,
+				Title:     "Pengembalian PPh 21",
+				Type:      constants.DetailTypeAllowance,
+				Amount:    taxRefund,
 				Code:      &code,
 				Group:     &group,
 			})
@@ -283,22 +366,29 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		successCount++
 	}
 
+	if len(incomplete) > 0 {
+		return nil, &IncompleteTaxYearError{Employees: incomplete}
+	}
+
 	// check if payrollsToInsert empty, return 0
-	if len(payrollsToInsert) == 0 {
+	if len(payrollsToInsert) == 0 && len(warnings) == 0 {
 		return nil, nil
 	}
 
 	// bulk insert payrolls
-	if err := s.repo.CreateBulk(ctx, &payrollsToInsert); err != nil {
-		logger.Errorf("Failed create bulk payrolls %w", err)
+	if len(payrollsToInsert) > 0 {
+		if err := s.repo.CreateBulk(ctx, &payrollsToInsert); err != nil {
+			logger.Errorf("Failed create bulk payrolls %w", err)
 
-		return nil, err
+			return nil, err
+		}
 	}
 
 	return &GenerateResponse{
 		SuccessCount: successCount,
 		Year:         req.Year,
 		Month:        req.Month,
+		Warnings:     warnings,
 	}, nil
 }
 

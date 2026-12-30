@@ -172,6 +172,8 @@ func newStatutoryPayrollService(taxP TaxProvider, bpjsP BPJSProvider, reimbursed
 	loanP.On("GetBulkActiveLoansByEmployeeIds", mock.Anything, mock.Anything).Return(map[uint]loan.Loan{}, nil)
 	overtimeP.On("GetBulkActiveOvertimesByEmployeeIds", mock.Anything, 2, 2025, mock.Anything).Return(map[uint]int{1: overtimeMinutes}, nil)
 	repo.On("CreateBulk", mock.Anything, mock.Anything).Return(nil)
+	repo.On("FindTaxRecords", mock.Anything, 2025).Return([]TaxRecord{}, nil)
+	repo.On("FindTaxOpeningBalances", mock.Anything, 2025).Return([]TaxOpeningBalance{}, nil)
 
 	return NewService(repo, userP, reimburse, attend, nil, nil, nil, nil, nil, loanP, overtimeP, taxP, bpjsP), repo
 }

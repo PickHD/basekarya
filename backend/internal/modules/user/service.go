@@ -39,6 +39,9 @@ type service struct {
 	email              EmailProvider
 }
 
+// ErrInvalidLastWorkingDate means the submitted date is not a YYYY-MM-DD date.
+var ErrInvalidLastWorkingDate = errors.New("last_working_date must be a YYYY-MM-DD date")
+
 func NewService(repo Repository, bcrypt Hasher, storage StorageProvider, cache CacheProvider, leaveGenerator LeaveBalanceGenerator, transactionManager infrastructure.TransactionManager, subscription SubscriptionProvider, email EmailProvider) Service {
 	return &service{repo, bcrypt, storage, cache, leaveGenerator, transactionManager, subscription, email}
 }
@@ -204,6 +207,12 @@ func (s *service) GetAllEmployees(ctx context.Context, page, limit int, search s
 				baseSalary = u.Employee.BaseSalary
 			}
 
+			var lastWorkingDate *string
+			if u.Employee.LastWorkingDate != nil {
+				formatted := u.Employee.LastWorkingDate.Format(time.DateOnly)
+				lastWorkingDate = &formatted
+			}
+
 			list = append(list, EmployeeListResponse{
 				ID:              u.Employee.ID,
 				FullName:        u.Employee.FullName,
@@ -219,6 +228,7 @@ func (s *service) GetAllEmployees(ctx context.Context, page, limit int, search s
 				Position:        u.Employee.Position,
 				MaritalStatus:   string(u.Employee.MaritalStatus),
 				DependentsCount: u.Employee.DependentsCount,
+				LastWorkingDate: lastWorkingDate,
 			})
 		}
 	}
@@ -351,6 +361,16 @@ func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmploy
 	}
 	if req.DependentsCount != nil {
 		emp.DependentsCount = *req.DependentsCount
+	}
+	if req.LastWorkingDate != nil {
+		emp.LastWorkingDate = nil
+		if *req.LastWorkingDate != "" {
+			date, err := time.ParseInLocation(time.DateOnly, *req.LastWorkingDate, time.Local)
+			if err != nil {
+				return ErrInvalidLastWorkingDate
+			}
+			emp.LastWorkingDate = &date
+		}
 	}
 
 	if err := s.repo.UpdateEmployee(ctx, emp); err != nil {

@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GeneratePayrollPayload, Payroll, PayrollFilter } from "@/features/payroll/types";
+import type {
+  GeneratePayrollPayload,
+  GeneratePayrollResult,
+  IncompleteTaxYear,
+  Payroll,
+  PayrollFilter,
+} from "@/features/payroll/types";
 import { api } from "@/lib/axios";
 import { toast } from "sonner";
 import type { Meta } from "@/types/api";
@@ -33,21 +39,32 @@ export const usePayroll = (id: string | number | null) => {
   });
 };
 
+/** Employees whose tax year has gaps, or undefined when the error is something else. */
+export const getIncompleteTaxYears = (error: any): IncompleteTaxYear[] | undefined =>
+  error?.response?.status === 409
+    ? error.response.data?.data?.employees
+    : undefined;
+
 export const useGeneratePayroll = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (payload: GeneratePayrollPayload) => {
-      const { data } = await api.post("/payrolls/generate", payload);
+      const { data } = await api.post<{ data: GeneratePayrollResult | null }>(
+        "/payrolls/generate",
+        payload,
+      );
       return data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["payrolls"] });
       toast.success(
-        `Berhasil generate ${data.data?.success_count || " "} slip gaji!`,
+        `Berhasil generate ${data.data?.success_count ?? 0} slip gaji!`,
       );
     },
     onError: (error: any) => {
+      // the dialog asks for confirmation instead
+      if (getIncompleteTaxYears(error)) return;
       toast.error(error.response?.data?.message || "Gagal generate payroll");
     },
   });
