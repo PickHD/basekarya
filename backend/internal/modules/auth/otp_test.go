@@ -133,13 +133,33 @@ func TestOTP_CompanyAdmin(t *testing.T) {
 	f.users.AssertCalled(t, "UpdatePassword", mock.Anything, uint(9), "new-hash")
 }
 
-// Usernames are generated, and signing in requires them.
-func TestOTP_MailNamesTheUsername(t *testing.T) {
-	f := newOTPFixture(t).withUser(&user.User{ID: 7, Username: "<b>_x1y2z3", IsActive: true, Employee: &user.Employee{Email: otpEmail}})
+func TestOTP_MailContent(t *testing.T) {
+	email := otpEmail
+	tests := map[string]struct {
+		account  user.User
+		greeting string
+	}{
+		"employee": {
+			user.User{Employee: &user.Employee{FullName: "Siti <b>Aminah</b>", Email: otpEmail}},
+			"Halo Siti &lt;b&gt;Aminah&lt;/b&gt;,",
+		},
+		// company admins have no name on record
+		"company admin": {user.User{Email: &email}, "Halo siti_x1y2z3,"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			tt.account.ID, tt.account.Username, tt.account.IsActive = 7, "siti_x1y2z3", true
+			f := newOTPFixture(t).withUser(&tt.account)
 
-	require.NoError(t, f.request(otpEmail))
+			require.NoError(t, f.request(otpEmail))
+			body := f.mail(t).body
 
-	assert.Contains(t, f.mail(t).body, "&lt;b&gt;_x1y2z3")
+			assert.Contains(t, body, tt.greeting)
+			assert.Regexp(t, `Username</td><td[^>]*>siti_x1y2z3</td>`, body, "generated, and needed to sign in")
+			assert.Regexp(t, `Kode OTP</td><td[^>]*><strong>\d{6}</strong></td>`, body)
+			assert.Contains(t, body, "berlaku selama 5 menit")
+		})
+	}
 }
 
 func TestOTP_AccountDeactivatedAfterTheRequest(t *testing.T) {

@@ -5,11 +5,11 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
-	"html"
 	"strings"
 	"time"
 
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/utils"
 
@@ -64,19 +64,30 @@ func (s *service) SendOrResendOTP(ctx context.Context, req *SendOrResendOTPReque
 
 	// Sending takes long enough to reveal that the account exists, so do not wait for it.
 	go func() {
-		subject := "Basekarya - Kode OTP"
-		htmlBody := fmt.Sprintf(`
-		<h1>Basekarya - Kode OTP</h1>
-		<p>Username Anda: %s</p>
-		<p>Kode OTP Anda adalah: <strong>%s</strong></p>
-		<p>kode akan kadaluarsa dalam 5 menit</p>
-	`, html.EscapeString(account.Username), code)
-		if err := s.email.Send(account.ContactEmail(), subject, htmlBody); err != nil {
+		if err := s.sendOTPEmail(account, code); err != nil {
 			logger.Errorw("failed to send OTP email: ", err)
 		}
 	}()
 
 	return nil
+}
+
+func (s *service) sendOTPEmail(account *user.User, code string) error {
+	name := account.Username
+	if account.Employee != nil && account.Employee.FullName != "" {
+		name = account.Employee.FullName
+	}
+
+	body, err := utils.RenderEmail(constants.OTPEmailTemplate, map[string]any{
+		"Name":         name,
+		"Username":     account.Username,
+		"Code":         code,
+		"ValidMinutes": int(otpLifetime.Minutes()),
+	})
+	if err != nil {
+		return err
+	}
+	return s.email.Send(account.ContactEmail(), "Basekarya - Kode OTP", body)
 }
 
 // findResettableAccount returns nil if no active account has the email.
