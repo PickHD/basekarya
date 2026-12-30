@@ -48,6 +48,16 @@ func (m *mockRepo) UpdateStatus(ctx context.Context, id uint, status constants.P
 	return m.Called(ctx, id, status).Error(0)
 }
 
+func (m *mockRepo) FindDrafts(ctx context.Context, month, year int) ([]Payroll, error) {
+	args := m.Called(ctx, month, year)
+	return args.Get(0).([]Payroll), args.Error(1)
+}
+
+func (m *mockRepo) DeleteDrafts(ctx context.Context, ids []uint) (int64, error) {
+	args := m.Called(ctx, ids)
+	return args.Get(0).(int64), args.Error(1)
+}
+
 func (m *mockRepo) FindTaxRecords(ctx context.Context, year int) ([]TaxRecord, error) {
 	args := m.Called(ctx, year)
 	return args.Get(0).([]TaxRecord), args.Error(1)
@@ -241,4 +251,16 @@ func newTestService() (Service, *mockRepo, *mockUserProvider, *mockReimbursement
 
 	svc := NewService(repo, userP, reimburse, attend, comp, notif, tm, nil, email, loanP, overtimeP, nil, nil)
 	return svc, repo, userP, reimburse, attend, comp, notif, tm, email, loanP, overtimeP
+}
+
+func (m *mockService) DeleteDraft(ctx context.Context, id uint) error {
+	return m.Called(ctx, id).Error(0)
+}
+
+func (m *mockService) DeleteDrafts(ctx context.Context, req *DeleteDraftsRequest) (*DeleteDraftsResponse, error) {
+	args := m.Called(ctx, req)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*DeleteDraftsResponse), args.Error(1)
 }

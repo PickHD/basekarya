@@ -13,6 +13,17 @@ type GenerateRequest struct {
 	AllowIncompleteYear bool `json:"allow_incomplete_year"`
 }
 
+type DeleteDraftsRequest struct {
+	Month int `query:"month" validate:"required,min=1,max=12"`
+	Year  int `query:"year" validate:"required,min=2024"`
+}
+
+type DeleteDraftsResponse struct {
+	DeletedCount int64 `json:"deleted_count"`
+	// Warnings name the employees whose draft was kept.
+	Warnings []string `json:"warnings"`
+}
+
 type IncompleteTaxYear struct {
 	EmployeeID    uint   `json:"employee_id"`
 	EmployeeName  string `json:"employee_name"`

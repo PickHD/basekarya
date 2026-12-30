@@ -24,6 +24,8 @@ type Service interface {
 	GetDetail(ctx context.Context, id uint) (*PayrollDetailResponse, error)
 	GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf, *Payroll, error)
 	MarkAsPaid(ctx context.Context, id uint) error
+	DeleteDraft(ctx context.Context, id uint) error
+	DeleteDrafts(ctx context.Context, req *DeleteDraftsRequest) (*DeleteDraftsResponse, error)
 	BlastPayslipEmail(ctx context.Context, id uint) error
 	ListTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalanceResponse, error)
 	SaveTaxOpeningBalance(ctx context.Context, req *TaxOpeningBalanceRequest) error

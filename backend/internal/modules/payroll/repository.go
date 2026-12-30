@@ -1,6 +1,7 @@
 package payroll
 
 import (
+	"fmt"
 	"context"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
@@ -16,6 +17,10 @@ type Repository interface {
 	FindByID(ctx context.Context, id uint) (*Payroll, error)
 	GetExistingEmployeeID(ctx context.Context, month, year int) (map[uint]bool, error)
 	UpdateStatus(ctx context.Context, id uint, status constants.PayrollStatus) error
+	// FindDrafts returns the draft payrolls of a month, only for the company in ctx.
+	FindDrafts(ctx context.Context, month, year int) ([]Payroll, error)
+	// DeleteDrafts skips payrolls that are not a draft anymore, and returns how many it deleted.
+	DeleteDrafts(ctx context.Context, ids []uint) (int64, error)
 	FindTaxRecords(ctx context.Context, year int) ([]TaxRecord, error)
 	FindTaxOpeningBalances(ctx context.Context, year int) ([]TaxOpeningBalance, error)
 	SaveTaxOpeningBalance(ctx context.Context, balance *TaxOpeningBalance) error
@@ -112,9 +117,34 @@ func (r *repository) GetExistingEmployeeID(ctx context.Context, month, year int)
 
 func (r *repository) UpdateStatus(ctx context.Context, id uint, status constants.PayrollStatus) error {
 	db := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db))
-	return db.Model(&Payroll{}).
-		Where("id = ?", id).
-		Update("status", status).Error
+	result := db.Model(&Payroll{}).
+		Where("id = ? AND status <> ?", id, status).
+		Update("status", status)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("payroll %d was deleted or is already %s", id, status)
+	}
+	return nil
+}
+
+func (r *repository) FindDrafts(ctx context.Context, month, year int) ([]Payroll, error) {
+	var drafts []Payroll
+	start := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
+	err := utils.GetDBFromContext(ctx, r.db).
+		Preload("Employee").
+		Where("company_id = ? AND status = ?", utils.GetCompanyIDFromCtx(ctx), constants.PayrollStatusDraft).
+		Where("period_date BETWEEN ? AND ?", start, start.AddDate(0, 1, -1)).
+		Find(&drafts).Error
+	return drafts, err
+}
+
+func (r *repository) DeleteDrafts(ctx context.Context, ids []uint) (int64, error) {
+	result := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db)).
+		Where("id IN ? AND status = ?", ids, constants.PayrollStatusDraft).
+		Delete(&Payroll{})
+	return result.RowsAffected, result.Error
 }
 
 func (r *repository) FindTaxRecords(ctx context.Context, year int) ([]TaxRecord, error) {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
 )
 
 type Handler struct {
@@ -39,7 +40,7 @@ func (h *Handler) Generate(ctx echo.Context) error {
 			return response.NewResponses[any](ctx, http.StatusConflict, err.Error(), echo.Map{"employees": incomplete.Employees}, err, nil)
 		}
 
-		return h.taxError(ctx, "Generate All Payroll Employees failed", err)
+		return h.payrollError(ctx, "Generate All Payroll Employees failed", err)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Generate All Payroll Employees Successfully", resp, nil, nil)
@@ -114,6 +115,41 @@ func (h *Handler) MarkAsPaid(ctx echo.Context) error {
 	return response.NewResponses[any](ctx, http.StatusOK, "Mark As Paid Payroll Success", nil, nil, nil)
 }
 
+func (h *Handler) DeleteDraft(ctx echo.Context) error {
+	id, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
+	if err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+	}
+
+	err = h.service.DeleteDraft(ctx.Request().Context(), uint(id))
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return response.NewResponses[any](ctx, http.StatusNotFound, "payroll not found", nil, err, nil)
+	}
+	if err != nil {
+		return h.payrollError(ctx, "Failed to delete draft payroll", err)
+	}
+
+	return response.NewResponses[any](ctx, http.StatusOK, "Delete Draft Payroll Success", nil, nil, nil)
+}
+
+// DeleteDrafts deletes the drafts of one month.
+func (h *Handler) DeleteDrafts(ctx echo.Context) error {
+	var req DeleteDraftsRequest
+	if err := ctx.Bind(&req); err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+	}
+	if err := ctx.Validate(&req); err != nil {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+	}
+
+	resp, err := h.service.DeleteDrafts(ctx.Request().Context(), &req)
+	if err != nil {
+		return h.payrollError(ctx, "Failed to delete draft payrolls", err)
+	}
+
+	return response.NewResponses[any](ctx, http.StatusOK, "Delete Draft Payrolls Success", resp, nil, nil)
+}
+
 func (h *Handler) BlastPayslipEmail(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
@@ -174,7 +210,7 @@ func (h *Handler) ListTaxOpeningBalances(ctx echo.Context) error {
 
 	list, err := h.service.ListTaxOpeningBalances(ctx.Request().Context(), year)
 	if err != nil {
-		return h.taxError(ctx, "Failed to fetch PPh 21 opening balances", err)
+		return h.payrollError(ctx, "Failed to fetch PPh 21 opening balances", err)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Fetch PPh 21 Opening Balances Success", list, nil, nil)
@@ -190,7 +226,7 @@ func (h *Handler) SaveTaxOpeningBalance(ctx echo.Context) error {
 	}
 
 	if err := h.service.SaveTaxOpeningBalance(ctx.Request().Context(), &req); err != nil {
-		return h.taxError(ctx, "Failed to save PPh 21 opening balance", err)
+		return h.payrollError(ctx, "Failed to save PPh 21 opening balance", err)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Save PPh 21 Opening Balance Success", nil, nil, nil)
@@ -207,15 +243,16 @@ func (h *Handler) DeleteTaxOpeningBalance(ctx echo.Context) error {
 	}
 
 	if err := h.service.DeleteTaxOpeningBalance(ctx.Request().Context(), uint(employeeID), year); err != nil {
-		return h.taxError(ctx, "Failed to delete PPh 21 opening balance", err)
+		return h.payrollError(ctx, "Failed to delete PPh 21 opening balance", err)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Delete PPh 21 Opening Balance Success", nil, nil, nil)
 }
 
-// taxError tells the user which data to correct, and keeps every other error internal.
-func (h *Handler) taxError(ctx echo.Context, message string, err error) error {
-	if errors.Is(err, tax.ErrRatesNotFound) || errors.Is(err, bpjs.ErrRatesNotFound) || errors.Is(err, ErrInvalidTaxData) {
+// payrollError tells the user what to correct, and keeps every other error internal.
+func (h *Handler) payrollError(ctx echo.Context, message string, err error) error {
+	if errors.Is(err, tax.ErrRatesNotFound) || errors.Is(err, bpjs.ErrRatesNotFound) || errors.Is(err, ErrInvalidTaxData) ||
+		errors.Is(err, ErrPayrollLocked) {
 		return response.NewResponses[any](ctx, http.StatusUnprocessableEntity, err.Error(), nil, err, nil)
 	}
 
