@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_CreateTransaction(t *testing.T) {
@@ -144,9 +145,9 @@ func TestHandler_GetTransactionDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetTransactionDetail", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				svc.On("GetTransactionDetail", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 	}
 

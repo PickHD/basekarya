@@ -5,12 +5,12 @@ import (
 	"basekarya-backend/internal/modules/attendance"
 	"basekarya-backend/internal/modules/master"
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -46,15 +46,15 @@ func (s *service) Apply(ctx context.Context, req *ApplyRequest) error {
 		// parse date
 		start, err := time.Parse(constants.DefaultTimeFormat, req.StartDate)
 		if err != nil {
-			return errors.New("invalid start date format")
+			return apperror.BadRequest("Format tanggal mulai tidak valid")
 		}
 		end, err := time.Parse(constants.DefaultTimeFormat, req.EndDate)
 		if err != nil {
-			return errors.New("invalid end date format")
+			return apperror.BadRequest("Format tanggal selesai tidak valid")
 		}
 
 		if end.Before(start) {
-			return errors.New("end date must be after start date")
+			return apperror.BadRequest("Tanggal selesai tidak boleh sebelum tanggal mulai")
 		}
 
 		// calculate total days
@@ -63,11 +63,11 @@ func (s *service) Apply(ctx context.Context, req *ApplyRequest) error {
 		// check balance still available or not
 		balance, err := s.repo.GetBalance(ctx, req.EmployeeID, req.LeaveTypeID, start.Year())
 		if err != nil {
-			return err
+			return apperror.IfMissing(err, "Anda belum punya jatah cuti ini untuk tahun tersebut")
 		}
 
 		if balance.QuotaLeft < totalDays {
-			return errors.New("insufficient leave balance")
+			return apperror.Unprocessable("Sisa cuti Anda tidak cukup")
 		}
 
 		attachmentUrl := ""
@@ -75,7 +75,7 @@ func (s *service) Apply(ctx context.Context, req *ApplyRequest) error {
 			// construct attachment_base64 if not empty
 			imgBytes, err := utils.DecodeBase64Image(req.AttachmentBase64)
 			if err != nil {
-				return errors.New("invalid image")
+				return apperror.BadRequest("Lampiran tidak valid")
 			}
 
 			imageReader := bytes.NewReader(imgBytes)
@@ -135,7 +135,7 @@ func (s *service) RequestAction(ctx context.Context, req *LeaveActionRequest) er
 		}
 
 		if leaveRequest.Status != constants.LeaveStatusPending {
-			return errors.New("request is not pending")
+			return apperror.Conflict("Pengajuan cuti ini sudah diproses")
 		}
 
 		var (
@@ -149,10 +149,10 @@ func (s *service) RequestAction(ctx context.Context, req *LeaveActionRequest) er
 			if shouldDeduct {
 				balance, err := s.repo.GetBalance(ctx, leaveRequest.EmployeeID, leaveRequest.LeaveTypeID, leaveRequest.StartDate.Year())
 				if err != nil {
-					return errors.New("balance record not found for this employee/year")
+					return apperror.IfMissing(err, "Karyawan ini belum punya jatah cuti untuk tahun tersebut")
 				}
 				if balance.QuotaLeft < leaveRequest.TotalDays {
-					return errors.New("insufficient leave balance quota")
+					return apperror.Unprocessable("Sisa cuti karyawan ini tidak cukup")
 				}
 			}
 
@@ -201,7 +201,7 @@ func (s *service) RequestAction(ctx context.Context, req *LeaveActionRequest) er
 			notificationMessage = "Cuti Anda telah disetujui oleh Admin."
 		case constants.LeaveActionReject:
 			if req.RejectionReason == "" {
-				return errors.New("rejection reason required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 
 			err := s.repo.RejectRequest(ctx, req.RequestID, req.ApproverID, req.RejectionReason)
@@ -213,7 +213,7 @@ func (s *service) RequestAction(ctx context.Context, req *LeaveActionRequest) er
 			notificationTitle = "Permintaan Ditolak"
 			notificationMessage = "Cuti Anda telah ditolak oleh Admin."
 		default:
-			return errors.New("invalid action")
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		// send notification to requester

@@ -1,7 +1,6 @@
 package health
 
 import (
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"net/http"
 
@@ -18,8 +17,6 @@ func NewHandler(s Service) *Handler {
 
 func (h *Handler) HealthCheck(ctx echo.Context) error {
 	if err := h.service.Check(); err != nil {
-		logger.Errorw("health check failed :", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

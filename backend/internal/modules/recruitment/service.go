@@ -3,13 +3,13 @@ package recruitment
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/modules/onboarding"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
@@ -70,7 +70,7 @@ func (s *service) CreateRequisition(ctx context.Context, requesterID uint, req *
 		if req.TargetDate != "" {
 			t, err := time.Parse(constants.DefaultTimeFormat, req.TargetDate)
 			if err != nil {
-				return errors.New("invalid target_date format (expected YYYY-MM-DD)")
+				return apperror.BadRequest("Format target tanggal tidak valid")
 			}
 			jr.TargetDate = &t
 		}
@@ -88,14 +88,14 @@ func (s *service) SubmitRequisition(ctx context.Context, id uint, requesterID ui
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		jr, err := s.repo.FindRequisitionByID(ctx, id)
 		if err != nil {
-			return errors.New("requisition not found")
+			return apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 		}
 
 		if jr.RequesterID != requesterID {
-			return errors.New("you are not the requester of this requisition")
+			return apperror.Forbidden("Hanya pembuatnya yang bisa mengajukan permintaan rekrutmen ini")
 		}
 		if jr.Status != constants.RequisitionStatusDraft {
-			return fmt.Errorf("requisition cannot be submitted from status '%s'", jr.Status)
+			return apperror.Conflict("Permintaan rekrutmen ini sudah diajukan")
 		}
 
 		if err := s.repo.UpdateRequisitionStatus(ctx, id, constants.RequisitionStatusPending, nil, ""); err != nil {
@@ -126,11 +126,11 @@ func (s *service) RequisitionAction(ctx context.Context, id uint, approverID uin
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		jr, err := s.repo.FindRequisitionByID(ctx, id)
 		if err != nil {
-			return errors.New("requisition not found")
+			return apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 		}
 
 		if jr.Status != constants.RequisitionStatusPending {
-			return fmt.Errorf("requisition is not in PENDING status (current: %s)", jr.Status)
+			return apperror.Conflict("Permintaan rekrutmen ini tidak sedang menunggu persetujuan")
 		}
 
 		var (
@@ -142,12 +142,12 @@ func (s *service) RequisitionAction(ctx context.Context, id uint, approverID uin
 			newStatus = constants.RequisitionStatusApproved
 		case constants.RequisitionActionReject:
 			if req.RejectionReason == "" {
-				return fmt.Errorf("rejection reason is required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 			newStatus = constants.RequisitionStatusRejected
 			rejectionReason = req.RejectionReason
 		default:
-			return fmt.Errorf("invalid action: %s", req.Action)
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		if err := s.repo.UpdateRequisitionStatus(ctx, id, newStatus, &approverID, rejectionReason); err != nil {
@@ -213,7 +213,7 @@ func (s *service) GetRequisitions(ctx context.Context, filter *RequisitionFilter
 func (s *service) GetRequisitionDetail(ctx context.Context, id uint) (*RequisitionDetailResponse, error) {
 	jr, err := s.repo.FindRequisitionByID(ctx, id)
 	if err != nil {
-		return nil, errors.New("requisition not found")
+		return nil, apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 	}
 
 	result := &RequisitionDetailResponse{
@@ -250,10 +250,10 @@ func (s *service) CloseRequisition(ctx context.Context, id uint) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		jr, err := s.repo.FindRequisitionByID(ctx, id)
 		if err != nil {
-			return errors.New("requisition not found")
+			return apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 		}
 		if jr.Status == constants.RequisitionStatusClosed {
-			return errors.New("requisition is already closed")
+			return apperror.Conflict("Permintaan rekrutmen ini sudah ditutup")
 		}
 		err = s.repo.UpdateRequisitionStatus(ctx, id, constants.RequisitionStatusClosed, jr.ApprovedBy, jr.RejectionReason)
 		if err != nil {
@@ -268,7 +268,7 @@ func (s *service) DeleteRequisition(ctx context.Context, id uint) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		_, err := s.repo.FindRequisitionByID(ctx, id)
 		if err != nil {
-			return errors.New("requisition not found")
+			return apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 		}
 		err = s.repo.SoftDeleteRequisition(ctx, id)
 		if err != nil {
@@ -283,7 +283,7 @@ func (s *service) AddApplicant(ctx context.Context, requisitionID uint, req *Cre
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		_, err := s.repo.FindRequisitionByID(ctx, requisitionID)
 		if err != nil {
-			return errors.New("requisition not found")
+			return apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 		}
 
 		count, err := s.repo.CountApplicantsByRequisitionAndStage(ctx, requisitionID, constants.ApplicantStageScreening)
@@ -327,7 +327,7 @@ func (s *service) UpdateStage(ctx context.Context, id uint, changedByID uint, re
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		applicant, err := s.repo.FindApplicantByID(ctx, id)
 		if err != nil {
-			return errors.New("applicant not found")
+			return apperror.IfMissing(err, "Pelamar tidak ditemukan")
 		}
 
 		fromStage := applicant.Stage
@@ -343,7 +343,7 @@ func (s *service) UpdateStage(ctx context.Context, id uint, changedByID uint, re
 
 		if req.Stage == constants.ApplicantStageHired {
 			if _, err := s.repo.FindRequisitionByID(ctx, applicant.JobRequisitionID); err != nil {
-				return errors.New("requisition not found")
+				return apperror.IfMissing(err, "Permintaan rekrutmen tidak ditemukan")
 			}
 			if err := s.onboarding.CreateWorkflow(ctx, &onboarding.CreateWorkflowRequest{
 				ApplicantID:  &applicant.ID,
@@ -421,7 +421,7 @@ func (s *service) GetApplicantsByRequisition(ctx context.Context, requisitionID 
 func (s *service) GetApplicantDetail(ctx context.Context, id uint) (*ApplicantDetailResponse, error) {
 	applicant, err := s.repo.FindApplicantByID(ctx, id)
 	if err != nil {
-		return nil, errors.New("applicant not found")
+		return nil, apperror.IfMissing(err, "Pelamar tidak ditemukan")
 	}
 
 	result := &ApplicantDetailResponse{

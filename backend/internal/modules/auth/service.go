@@ -4,17 +4,21 @@ import (
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/utils"
 	"context"
 	"errors"
+	"fmt"
 
 	"gorm.io/gorm"
 )
 
+// errWrongLogin does not say which of the two is wrong, because that would reveal the usernames.
+var errWrongLogin = apperror.Unauthorized("Username atau password salah")
+
 // ErrAccountInactive means the credentials are right, but the account may not be used.
-var ErrAccountInactive = errors.New("account is inactive, please contact your administrator")
+var ErrAccountInactive = apperror.Forbidden("Akun Anda tidak aktif. Hubungi admin perusahaan.")
 
 type Service interface {
 	Login(ctx context.Context, username, password string) (*LoginResponse, error)
@@ -50,12 +54,15 @@ func NewService(user UserProvider, hasher Hasher, token TokenProvider, cache Cac
 
 func (s *service) Login(ctx context.Context, username, password string) (*LoginResponse, error) {
 	foundUser, err := s.user.FindByUsername(ctx, username)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errWrongLogin
+	}
 	if err != nil {
-		return nil, errors.New("invalid credentials")
+		return nil, fmt.Errorf("failed to find account: %w", err)
 	}
 
 	if !s.hasher.CheckPasswordHash(password, foundUser.PasswordHash) {
-		return nil, errors.New("invalid credentials")
+		return nil, errWrongLogin
 	}
 
 	if !foundUser.IsActive {
@@ -89,16 +96,18 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 	adminEmail := normalizeEmail(req.AdminEmail)
 	_, err := s.user.FindByEmail(ctx, adminEmail)
 	if err == nil {
-		return nil, errors.New("email already registered")
+		return nil, apperror.Conflict("Email sudah terdaftar")
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		logger.Errorw("failed to check email: ", err)
-		return nil, errors.New("failed to check email")
+		return nil, fmt.Errorf("failed to check email: %w", err)
 	}
 
 	planID, err := s.company.FindPlanIDBySlug(ctx, req.PlanSlug)
-	if err != nil || planID == 0 {
-		return nil, errors.New("invalid plan selected")
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, fmt.Errorf("failed to find plan: %w", err)
+	}
+	if planID == 0 {
+		return nil, apperror.BadRequest("Paket langganan tidak tersedia")
 	}
 
 	subscriptionStatus := constants.SubStatusActive
@@ -114,11 +123,11 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 		SubscriptionStatus: subscriptionStatus,
 	}
 	if err := s.company.CreateCompany(ctx, newCompany); err != nil {
-		return nil, errors.New("failed to create company")
+		return nil, fmt.Errorf("failed to create company: %w", err)
 	}
 
 	if err := s.master.SeedDefaults(ctx, newCompany.ID); err != nil {
-		return nil, errors.New("failed to seed master data")
+		return nil, fmt.Errorf("failed to seed master data: %w", err)
 	}
 
 	superadminRole := &rbac.Role{
@@ -126,7 +135,7 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 		CompanyID: newCompany.ID,
 	}
 	if err := s.role.Create(ctx, superadminRole); err != nil {
-		return nil, errors.New("failed to create superadmin role")
+		return nil, fmt.Errorf("failed to create superadmin role: %w", err)
 	}
 
 	employeeRole := &rbac.Role{
@@ -134,21 +143,21 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 		CompanyID: newCompany.ID,
 	}
 	if err := s.role.Create(ctx, employeeRole); err != nil {
-		return nil, errors.New("failed to create employee role")
+		return nil, fmt.Errorf("failed to create employee role: %w", err)
 	}
 
 	allowedGroups := buildAllowedGroups(req.PlanSlug)
 	permissionIDs, err := s.role.FindPermissionIDsByGroupNames(ctx, allowedGroups)
 	if err != nil {
-		return nil, errors.New("failed to get permissions")
+		return nil, fmt.Errorf("failed to get permissions: %w", err)
 	}
 	if err := s.role.AssignPermissions(ctx, superadminRole.ID, permissionIDs, newCompany.ID); err != nil {
-		return nil, errors.New("failed to assign permissions")
+		return nil, fmt.Errorf("failed to assign permissions: %w", err)
 	}
 
 	hashPass, err := s.hasher.HashPassword(req.Password)
 	if err != nil {
-		return nil, errors.New("failed to hash password")
+		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
 	newUser := &user.User{
@@ -161,7 +170,7 @@ func (s *service) RegisterCompany(ctx context.Context, req *RegisterCompanyReque
 		IsActive:           true,
 	}
 	if err := s.user.CreateUser(ctx, newUser); err != nil {
-		return nil, errors.New("failed to create admin user")
+		return nil, fmt.Errorf("failed to create admin user: %w", err)
 	}
 
 	return &RegisterCompanyResponse{

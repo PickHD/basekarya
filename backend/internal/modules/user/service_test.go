@@ -11,10 +11,12 @@ import (
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/internal/testutil"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_GetProfile(t *testing.T) {
@@ -65,10 +67,10 @@ func TestService_GetProfile(t *testing.T) {
 			userID: 99,
 			setupMocks: func(repo *mockRepo, cache *mockCache) {
 				cache.On("Get", mock.Anything, "user:99").Return("", redis.Nil)
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name:   "cache miss - super admin no employee",
@@ -167,10 +169,10 @@ func TestService_UpdateProfile(t *testing.T) {
 			userID: 99,
 			req:    &UpdateProfileRequest{FullName: "Test"},
 			setupMocks: func(repo *mockRepo, storage *mockStorage, cache *mockCache) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name:   "error no employee data",
@@ -183,7 +185,7 @@ func TestService_UpdateProfile(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "employee data not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 		{
 			name:   "error update employee fails",
@@ -271,10 +273,10 @@ func TestService_ChangePassword(t *testing.T) {
 				OldPassword: "oldpass", NewPassword: "newpass", ConfirmPassword: "newpass",
 			},
 			setupMocks: func(repo *mockRepo, hasher *mockHasher, cache *mockCache) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name:   "error invalid old password",
@@ -290,7 +292,7 @@ func TestService_ChangePassword(t *testing.T) {
 				hasher.On("CheckPasswordHash", "wrongpass", "oldhash").Return(false)
 			},
 			wantErr: true,
-			errMsg:  "invalid old password",
+			errMsg:  "Password lama salah",
 		},
 		{
 			name:   "error hash password fails",
@@ -493,7 +495,7 @@ func TestService_CreateEmployee(t *testing.T) {
 				sub.On("CheckEmployeeLimit", mock.Anything).Return(false, nil)
 			},
 			wantErr: true,
-			errMsg:  "employee limit reached for your subscription plan. please upgrade to add more employees",
+			errMsg:  "Jumlah karyawan sudah mencapai batas paket Anda. Upgrade paket untuk menambah karyawan.",
 		},
 		{
 			name: "error subscription check fails",
@@ -518,10 +520,10 @@ func TestService_CreateEmployee(t *testing.T) {
 			setupMocks: func(repo *mockRepo, hasher *mockHasher, leaveGen *mockLeaveGen, sub *mockSubscription, email *mockEmail) {
 				sub.On("CheckEmployeeLimit", mock.Anything).Return(true, nil)
 				hasher.On("HashPassword", mock.AnythingOfType("string")).Return("hashedpass", nil)
-				repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "role not found",
+			errMsg:  "Role tidak ditemukan",
 		},
 		{
 			name: "error create user fails",
@@ -649,10 +651,10 @@ func TestService_UpdateEmployee(t *testing.T) {
 			id:   99,
 			req:  &UpdateEmployeeRequest{FullName: "Test"},
 			setupMocks: func(repo *mockRepo, cache *mockCache) {
-				repo.On("FindEmployeeByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindEmployeeByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "employee not found",
+			errMsg:  "Karyawan tidak ditemukan",
 		},
 		{
 			name: "error update fails",
@@ -711,10 +713,10 @@ func TestService_DeleteEmployee(t *testing.T) {
 			name: "error employee not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindEmployeeByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindEmployeeByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "employee not found",
+			errMsg:  "Karyawan tidak ditemukan",
 		},
 		{
 			name: "error delete user fails",
@@ -825,9 +827,9 @@ func TestService_UpdateEmployee_JoinDate(t *testing.T) {
 		{name: "left out keeps it", want: "2026-08-10"},
 		{name: "empty clears it", join: text(""), want: ""},
 		{name: "one working day", join: text("2026-08-20"), want: "2026-08-20"},
-		{name: "not a date", join: text("05-08-2026"), wantErr: "join_date"},
-		{name: "after the last working date", join: text("2026-08-21"), wantErr: "before"},
-		{name: "last working date before the join date", last: text("2026-08-09"), wantErr: "before"},
+		{name: "not a date", join: text("05-08-2026"), wantErr: "Tanggal bergabung tidak valid"},
+		{name: "after the last working date", join: text("2026-08-21"), wantErr: "tidak boleh sebelum"},
+		{name: "last working date before the join date", last: text("2026-08-09"), wantErr: "tidak boleh sebelum"},
 		{name: "both moved", join: text("2026-09-01"), last: text("2026-09-30"), want: "2026-09-01"},
 	}
 	for _, tt := range tests {
@@ -890,14 +892,14 @@ func TestService_CreateEmployee_JoinDate(t *testing.T) {
 func TestService_UpdateEmployee_UnknownRole(t *testing.T) {
 	svc, repo, _, _, cache, _, _, _, _ := newTestUserService()
 	repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(&Employee{ID: 1, UserID: 10, User: User{ID: 10, RoleID: 1}}, nil)
-	repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+	repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 	repo.On("UpdateEmployee", mock.Anything, mock.Anything).Return(nil)
 	repo.On("UpdateUser", mock.Anything, mock.Anything).Return(nil)
 	cache.On("Del", mock.Anything, mock.Anything).Return(nil)
 
 	err := svc.UpdateEmployee(testutil.CtxWithTenant(1, 1, false), 1, &UpdateEmployeeRequest{RoleID: 99})
 
-	require.EqualError(t, err, "role not found")
+	require.EqualError(t, err, "Role tidak ditemukan")
 	repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
 	repo.AssertNotCalled(t, "UpdateUser", mock.Anything, mock.Anything)
 }
@@ -911,7 +913,8 @@ func TestService_RejectsPlacementOutsideTheCompany(t *testing.T) {
 		departmentErr              error
 		wantErr                    error
 	}{
-		{"role", errors.New("not found"), true, true, nil, ErrRoleNotFound},
+		{"role", gorm.ErrRecordNotFound, true, true, nil, ErrRoleNotFound},
+		{"role lookup fails", errDatabase, true, true, nil, errDatabase},
 		{"department", nil, false, true, nil, ErrDepartmentNotFound},
 		{"shift", nil, true, false, nil, ErrShiftNotFound},
 		{"lookup fails", nil, false, true, errDatabase, errDatabase},
@@ -1009,4 +1012,22 @@ func TestService_CreateEmployee_SendsNothingWhenRolledBack(t *testing.T) {
 		t.Fatal("sent login details for an account that does not exist")
 	case <-time.After(50 * time.Millisecond):
 	}
+}
+
+func TestService_DuplicateNIK(t *testing.T) {
+	ctx := testutil.CtxWithTenant(1, 1, false)
+	duplicate := &mysql.MySQLError{Number: 1062, Message: "Duplicate entry 'EMP001' for key 'employees.nik'"}
+	svc, repo, hasher, _, _, _, _, sub, _ := newTestUserService()
+	sub.On("CheckEmployeeLimit", mock.Anything).Return(true, nil)
+	hasher.On("HashPassword", mock.Anything).Return("hash", nil)
+	repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+	repo.On("CreateEmployee", mock.Anything, mock.Anything).Return(duplicate)
+	repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(&Employee{ID: 1}, nil)
+	repo.On("UpdateEmployee", mock.Anything, mock.Anything).Return(duplicate)
+
+	_, err := svc.CreateEmployee(ctx, &CreateEmployeeRequest{FullName: "Siti", NIK: "EMP001"})
+	assert.EqualError(t, err, "NIK sudah dipakai karyawan lain")
+
+	err = svc.UpdateEmployee(ctx, 1, &UpdateEmployeeRequest{NIK: "EMP001"})
+	assert.EqualError(t, err, "NIK sudah dipakai karyawan lain")
 }

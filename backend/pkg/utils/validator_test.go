@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/labstack/echo/v4"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type validStruct struct {
@@ -110,7 +112,7 @@ func TestValidate_MinTag_ErrorMessage(t *testing.T) {
 	if errs[0].Field != "Name" {
 		t.Errorf("expected field Name, got %s", errs[0].Field)
 	}
-	expectedMsg := "Name must be at least 5 characters"
+	expectedMsg := "Name minimal 5 karakter"
 	if errs[0].Message != expectedMsg {
 		t.Errorf("expected '%s', got '%s'", expectedMsg, errs[0].Message)
 	}
@@ -138,8 +140,42 @@ func TestValidate_EqfieldTag_ErrorMessage(t *testing.T) {
 	if errs[0].Field != "ConfirmPassword" {
 		t.Errorf("expected field ConfirmPassword, got %s", errs[0].Field)
 	}
-	expectedMsg := "ConfirmPassword must be equal to Password"
+	expectedMsg := "ConfirmPassword harus sama dengan password"
 	if errs[0].Message != expectedMsg {
 		t.Errorf("expected '%s', got '%s'", expectedMsg, errs[0].Message)
 	}
+}
+
+func TestValidate_Messages(t *testing.T) {
+	type request struct {
+		FullName   string   `json:"full_name" validate:"required"`
+		Email      string   `form:"email" validate:"omitempty,email"`
+		Password   string   `json:"password" validate:"min=6"`
+		Year       int      `query:"year" validate:"min=2024"`
+		Rate       *float64 `json:"rate" validate:"omitempty,lte=1"`
+		Tasks      []int    `json:"tasks" validate:"min=1"`
+		Unlabelled string   `json:"some_field" validate:"oneof=a b"`
+
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password" validate:"nefield=OldPassword"`
+	}
+	rate := 1.5
+	err := NewValidator().Validate(&request{Email: "x", Password: "abc", Year: 2000, Rate: &rate})
+
+	var he *echo.HTTPError
+	require.ErrorAs(t, err, &he)
+	messages := map[string]string{}
+	for _, e := range he.Message.(map[string]interface{})["errors"].([]ErrorResponse) {
+		messages[e.Field] = e.Message
+	}
+	assert.Equal(t, map[string]string{
+		"full_name":    "Nama lengkap wajib diisi",
+		"email":        "Format email tidak valid",
+		"password":     "Password minimal 6 karakter",
+		"year":         "Tahun minimal 2024",
+		"rate":         "Tarif maksimal 1",
+		"tasks":        "Tugas minimal 1 pilihan",
+		"some_field":   "some field tidak valid",
+		"new_password": "Password baru tidak boleh sama dengan password lama",
+	}, messages)
 }

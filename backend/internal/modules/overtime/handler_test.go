@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_Create(t *testing.T) {
@@ -202,9 +203,9 @@ func TestHandler_GetDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetDetail", mock.Anything, uint(99), uint(0)).Return(nil, errors.New("not found"))
+				svc.On("GetDetail", mock.Anything, uint(99), uint(0)).Return(nil, gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:       "invalid id",

@@ -2,7 +2,6 @@ package leave
 
 import (
 	"basekarya-backend/pkg/constants"
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"net/http"
@@ -28,20 +27,18 @@ func (h *Handler) Apply(ctx echo.Context) error {
 
 	var req ApplyRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.UserID = userContext.UserID
 	req.EmployeeID = *userContext.EmployeeID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.Apply(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("Apply Leave Request failed: %w", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -51,7 +48,7 @@ func (h *Handler) Apply(ctx echo.Context) error {
 func (h *Handler) RequestAction(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -61,20 +58,18 @@ func (h *Handler) RequestAction(ctx echo.Context) error {
 
 	var req LeaveActionRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.RequestID = uint(id)
 	req.ApproverID = userContext.UserID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.RequestAction(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("Process approval action leave request failed: %w", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -112,8 +107,6 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 
 	data, meta, err := h.service.GetList(ctx.Request().Context(), &filter)
 	if err != nil {
-		logger.Errorw("get leave requests failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -123,7 +116,7 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 func (h *Handler) GetDetail(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -134,9 +127,7 @@ func (h *Handler) GetDetail(ctx echo.Context) error {
 	ownerID := utils.OwnRecordsOnly(userContext, constants.VIEW_LEAVE, constants.APPROVAL_LEAVE)
 	data, err := h.service.GetDetail(ctx.Request().Context(), uint(id), ownerID)
 	if err != nil {
-		logger.Errorw("get leave request detail failed: ", err)
-
-		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Get Leave Request Detail Success", data, nil, nil)
@@ -162,7 +153,6 @@ func (h *Handler) Export(ctx echo.Context) error {
 
 	excelFile, err := h.service.Export(ctx.Request().Context(), &filter)
 	if err != nil {
-		logger.Errorw("export leave requests failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

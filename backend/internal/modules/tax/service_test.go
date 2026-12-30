@@ -128,7 +128,7 @@ func TestCalculateTER_NoBrackets(t *testing.T) {
 
 	_, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "no TER brackets found")
+	assert.Contains(t, err.Error(), "Tarif TER kategori A belum diatur")
 	assert.ErrorIs(t, err, ErrRatesNotFound)
 	m.AssertExpectations(t)
 }
@@ -387,7 +387,7 @@ func TestService_CRUD_TERBracket_InvalidDate(t *testing.T) {
 	}
 	err := svc.CreateTERBracket(ctx, req)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid effective_from")
+	assert.Contains(t, err.Error(), "Format tanggal mulai berlaku tidak valid")
 }
 
 func TestService_CRUD_PTKPConfig(t *testing.T) {

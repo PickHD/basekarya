@@ -184,7 +184,7 @@ func TestRepository_CRUD(t *testing.T) {
 
 	_, err = repo.FindByID(ctx, cfg.ID)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "BPJS rate config not found")
+	assert.Contains(t, err.Error(), "Tarif BPJS tidak ditemukan")
 }
 
 func float64Ptr(v float64) *float64 {

@@ -2,6 +2,7 @@ package loan
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -36,7 +37,7 @@ func NewService(repo Repository, notification NotificationProvider, user UserPro
 func (s *service) Create(ctx context.Context, req *LoanRequest) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		if req.UserID == 0 && req.EmployeeID == 0 {
-			return fmt.Errorf("user not found")
+			return apperror.NotFound("Data karyawan tidak ditemukan")
 		}
 
 		// check if users still have active loan or not
@@ -45,12 +46,12 @@ func (s *service) Create(ctx context.Context, req *LoanRequest) error {
 			return err
 		}
 		if exist != nil {
-			return fmt.Errorf("users still have loan")
+			return apperror.Conflict("Masih ada kasbon yang belum selesai")
 		}
 
 		// validate maximum loan request amount
 		if req.TotalAmount > constants.LoanMaximumTotalAmount {
-			return fmt.Errorf("cannot exceed maximum loan request")
+			return apperror.Unprocessable("Jumlah kasbon maksimal Rp10.000.000")
 		}
 
 		loan := &Loan{
@@ -98,7 +99,7 @@ func (s *service) GetLoanDetail(ctx context.Context, id, ownerID uint) (*LoanDet
 	}
 
 	if detail.User.ID == 0 && detail.Employee.ID == 0 {
-		return nil, fmt.Errorf("data user not found")
+		return nil, apperror.NotFound("Data karyawan tidak ditemukan")
 	}
 
 	rejectionReason := ""
@@ -159,7 +160,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 
 		// check data only loan with status PENDING can do further process action
 		if data.Status != constants.LoanStatusPending {
-			return fmt.Errorf("cannot process loan with status %s", data.Status)
+			return apperror.Conflict("Kasbon ini sudah diproses")
 		}
 
 		var (
@@ -180,7 +181,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 
 			// if rejected, reason become required
 			if req.RejectionReason == "" {
-				return fmt.Errorf("rejection reason is required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 
 			data.RejectionReason.String = req.RejectionReason
@@ -190,7 +191,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			notificationTitle = "Permintaan Ditolak"
 			notificationMessage = "Kasbon Anda telah ditolak oleh Admin."
 		default:
-			return fmt.Errorf("invalid action: %s", req.Action)
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		err = s.repo.Update(ctx, data)

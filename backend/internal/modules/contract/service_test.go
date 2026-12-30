@@ -46,7 +46,7 @@ func TestService_Upsert(t *testing.T) {
 				EndDate:        "2026-12-31",
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {
-				repo.On("FindByEmployeeID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindByEmployeeID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 				repo.On("Upsert", mock.Anything, mock.AnythingOfType("*contract.Contract")).Return(nil)
 			},
 			wantErr: false,
@@ -60,7 +60,7 @@ func TestService_Upsert(t *testing.T) {
 				StartDate:      "2026-01-01",
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {
-				repo.On("FindByEmployeeID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindByEmployeeID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 				repo.On("Upsert", mock.Anything, mock.AnythingOfType("*contract.Contract")).Return(nil)
 			},
 			wantErr: false,
@@ -75,7 +75,7 @@ func TestService_Upsert(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {},
 			wantErr:    true,
-			errMsg:     "invalid start date format",
+			errMsg:     "Format tanggal mulai tidak valid",
 		},
 		{
 			name: "error PKWT without end date",
@@ -86,7 +86,7 @@ func TestService_Upsert(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {},
 			wantErr:    true,
-			errMsg:     "end date is required for PKWT",
+			errMsg:     "Tanggal selesai wajib diisi untuk PKWT",
 		},
 		{
 			name: "error invalid end date format",
@@ -98,7 +98,7 @@ func TestService_Upsert(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {},
 			wantErr:    true,
-			errMsg:     "invalid end date format",
+			errMsg:     "Format tanggal selesai tidak valid",
 		},
 		{
 			name: "error end date before start date",
@@ -110,7 +110,7 @@ func TestService_Upsert(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {},
 			wantErr:    true,
-			errMsg:     "end date must be after start date",
+			errMsg:     "Tanggal selesai tidak boleh sebelum tanggal mulai",
 		},
 		{
 			name: "error repo upsert fails",
@@ -122,7 +122,7 @@ func TestService_Upsert(t *testing.T) {
 				EndDate:        "2026-12-31",
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorageProvider) {
-				repo.On("FindByEmployeeID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindByEmployeeID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 				repo.On("Upsert", mock.Anything, mock.AnythingOfType("*contract.Contract")).Return(errors.New("db error"))
 			},
 			wantErr: true,
@@ -239,7 +239,7 @@ func TestService_GetDetail(t *testing.T) {
 			name: "not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -288,7 +288,7 @@ func TestService_GetByEmployeeID(t *testing.T) {
 			name:       "not found",
 			employeeID: 99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByEmployeeID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByEmployeeID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -486,6 +486,6 @@ func TestService_Upsert_EmployeeOfAnotherCompany(t *testing.T) {
 		EmployeeID: 9, ContractType: constants.ContractTypePKWTT, StartDate: "2026-01-01",
 	})
 
-	require.EqualError(t, err, "employee not found")
+	require.EqualError(t, err, "Karyawan tidak ditemukan")
 	repo.AssertNotCalled(t, "Upsert", mock.Anything, mock.Anything)
 }

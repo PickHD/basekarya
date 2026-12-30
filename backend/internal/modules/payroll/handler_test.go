@@ -12,6 +12,7 @@ import (
 	"basekarya-backend/internal/modules/bpjs"
 	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 
@@ -319,11 +320,11 @@ func TestHandler_Generate_ExplainsWhatToFix(t *testing.T) {
 		wantStatus  int
 		wantMessage string
 	}{
-		{"tax rates missing", fmt.Errorf("failed to calculate PPh 21 for employee Siti: %w", tax.ErrRatesNotFound), http.StatusUnprocessableEntity, "employee Siti"},
-		{"BPJS rates missing", fmt.Errorf("failed to calculate BPJS for employee Siti: %w", bpjs.ErrRatesNotFound), http.StatusUnprocessableEntity, "employee Siti"},
-		{"invalid tax data", fmt.Errorf("%w: fix Siti", ErrInvalidTaxData), http.StatusUnprocessableEntity, "fix Siti"},
+		{"tax rates missing", apperror.Prefix("Siti", tax.ErrRatesNotFound), http.StatusUnprocessableEntity, "Siti: Tarif pajak belum diatur"},
+		{"BPJS rates missing", apperror.Prefix("Siti", bpjs.ErrRatesNotFound), http.StatusUnprocessableEntity, "Siti: Tarif BPJS belum diatur"},
+		{"invalid tax data", ErrInvalidTaxData.With("fix Siti"), http.StatusUnprocessableEntity, "fix Siti"},
 		{"incomplete year", &IncompleteTaxYearError{Employees: missing}, http.StatusConflict, "Budi"},
-		{"internal error stays hidden", errors.New("dial tcp 10.0.0.1"), http.StatusInternalServerError, "internal server error"},
+		{"internal error stays hidden", errors.New("dial tcp 10.0.0.1"), http.StatusInternalServerError, "Terjadi gangguan di server"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -2,8 +2,8 @@ package department
 
 import (
 	"context"
-	"fmt"
 
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/utils"
 
 	"gorm.io/gorm"
@@ -73,7 +73,7 @@ func (r *repository) Delete(ctx context.Context, id uint) error {
 		return err
 	}
 	if count > 0 {
-		return fmt.Errorf("cannot delete, department still in use by %d employees", count)
+		return apperror.Conflict("Departemen masih dipakai %d karyawan, jadi tidak bisa dihapus", count)
 	}
 
 	return db.Delete(&Department{}, id).Error

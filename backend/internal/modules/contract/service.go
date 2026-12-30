@@ -2,13 +2,13 @@ package contract
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -38,27 +38,27 @@ func NewService(repo Repository, storage StorageProvider, notification Notificat
 func (s *service) Upsert(ctx context.Context, req *UpsertContractRequest) error {
 	start, err := time.Parse(constants.DefaultTimeFormat, req.StartDate)
 	if err != nil {
-		return errors.New("invalid start date format")
+		return apperror.BadRequest("Format tanggal mulai tidak valid")
 	}
 
 	var end *time.Time
 	if req.ContractType == constants.ContractTypePKWT {
 		if req.EndDate == "" {
-			return errors.New("end date is required for PKWT")
+			return apperror.BadRequest("Tanggal selesai wajib diisi untuk PKWT")
 		}
 		e, err := time.Parse(constants.DefaultTimeFormat, req.EndDate)
 		if err != nil {
-			return errors.New("invalid end date format")
+			return apperror.BadRequest("Format tanggal selesai tidak valid")
 		}
 		if e.Before(start) {
-			return errors.New("end date must be after start date")
+			return apperror.BadRequest("Tanggal selesai tidak boleh sebelum tanggal mulai")
 		}
 		end = &e
 	}
 
 	// The upsert is keyed on the employee alone, so an employee of another company must not reach it
 	if _, err := s.user.FindEmployeeByID(ctx, req.EmployeeID); err != nil {
-		return errors.New("employee not found")
+		return apperror.IfMissing(err, "Karyawan tidak ditemukan")
 	}
 
 	// Fetch existing to see if endDate changed
@@ -72,7 +72,7 @@ func (s *service) Upsert(ctx context.Context, req *UpsertContractRequest) error 
 	if req.AttachmentBase64 != "" {
 		imgBytes, err := utils.DecodeBase64Image(req.AttachmentBase64)
 		if err != nil {
-			return errors.New("invalid attachment")
+			return apperror.BadRequest("Lampiran tidak valid")
 		}
 		imageReader := bytes.NewReader(imgBytes)
 		now := time.Now()

@@ -8,11 +8,13 @@ import (
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/response"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_CreateRequisition(t *testing.T) {
@@ -119,14 +121,14 @@ func TestHandler_SubmitRequisition(t *testing.T) {
 			name:       "service error",
 			pathParams: map[string]string{"id": "1"},
 			setupMocks: func(svc *mockService) {
-				svc.On("SubmitRequisition", mock.Anything, uint(1), uint(1)).Return(errors.New("not requester"))
+				svc.On("SubmitRequisition", mock.Anything, uint(1), uint(1)).Return(apperror.Forbidden("Hanya pembuatnya"))
 			},
 			setupContext: func(at *testutil.APITest) {
 				at.WithAuthContext(&infrastructure.MyClaims{
 					UserID: 1, CompanyID: 1, EmployeeID: &employeeID,
 				})
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusForbidden,
 		},
 		{
 			name:       "invalid id",
@@ -289,7 +291,7 @@ func TestHandler_GetRequisitionDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetRequisitionDetail", mock.Anything, uint(99)).Return(nil, errors.New("requisition not found"))
+				svc.On("GetRequisitionDetail", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -336,9 +338,9 @@ func TestHandler_CloseRequisition(t *testing.T) {
 			name:       "service error",
 			pathParams: map[string]string{"id": "1"},
 			setupMocks: func(svc *mockService) {
-				svc.On("CloseRequisition", mock.Anything, uint(1)).Return(errors.New("already closed"))
+				svc.On("CloseRequisition", mock.Anything, uint(1)).Return(apperror.Conflict("Sudah ditutup"))
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusConflict,
 		},
 		{
 			name:       "invalid id",
@@ -383,9 +385,9 @@ func TestHandler_DeleteRequisition(t *testing.T) {
 			name:       "service error",
 			pathParams: map[string]string{"id": "1"},
 			setupMocks: func(svc *mockService) {
-				svc.On("DeleteRequisition", mock.Anything, uint(1)).Return(errors.New("not found"))
+				svc.On("DeleteRequisition", mock.Anything, uint(1)).Return(gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:       "invalid id",
@@ -616,7 +618,7 @@ func TestHandler_GetApplicantDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetApplicantDetail", mock.Anything, uint(99)).Return(nil, errors.New("applicant not found"))
+				svc.On("GetApplicantDetail", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 		},

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/apperror"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -233,7 +234,7 @@ func TestHandler_ResetPassword(t *testing.T) {
 				Password: "newpass123",
 			},
 			setupMocks: func(svc *mockService) {
-				svc.On("ResetPassword", mock.Anything, mock.AnythingOfType("*auth.ResetPasswordRequest")).Return(errors.New("invalid OTP"))
+				svc.On("ResetPassword", mock.Anything, mock.AnythingOfType("*auth.ResetPasswordRequest")).Return(errInvalidOTP)
 			},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -295,9 +296,9 @@ func TestHandler_RegisterCompany(t *testing.T) {
 				PlanSlug:    "free",
 			},
 			setupMocks: func(svc *mockService) {
-				svc.On("RegisterCompany", mock.Anything, mock.AnythingOfType("*auth.RegisterCompanyRequest")).Return(nil, errors.New("email already registered"))
+				svc.On("RegisterCompany", mock.Anything, mock.AnythingOfType("*auth.RegisterCompanyRequest")).Return(nil, apperror.Conflict("Email sudah terdaftar"))
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusConflict,
 		},
 		{
 			name: "missing required fields",

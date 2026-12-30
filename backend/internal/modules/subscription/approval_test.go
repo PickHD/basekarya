@@ -113,7 +113,7 @@ func TestService_RequestUpgrade_SamePlan(t *testing.T) {
 		status  string
 		wantErr string
 	}{
-		{status: constants.SubStatusActive, wantErr: "already on this plan"},
+		{status: constants.SubStatusActive, wantErr: "Perusahaan Anda sudah memakai paket ini"},
 		{status: constants.SubStatusPendingPayment},
 		{status: constants.SubStatusExpired},
 	}

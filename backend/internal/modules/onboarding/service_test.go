@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_CreateWorkflow(t *testing.T) {
@@ -176,10 +177,10 @@ func TestService_GetWorkflowDetail(t *testing.T) {
 			name: "not found",
 			id:   999,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindWorkflowByID", mock.Anything, uint(999)).Return(nil, errors.New("not found"))
+				repo.On("FindWorkflowByID", mock.Anything, uint(999)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "workflow not found",
+			errMsg:  "Proses onboarding tidak ditemukan",
 		},
 	}
 
@@ -261,10 +262,10 @@ func TestService_CompleteTask(t *testing.T) {
 			userID: 1,
 			req:    &CompleteTaskRequest{Notes: ""},
 			setupMocks: func(repo *mockRepo, roleProv *mockRoleProvider, masterProv *mockMasterProvider, deptProv *mockDepartmentProvider, userProv *mockUserProvider) {
-				repo.On("FindTaskByID", mock.Anything, uint(999)).Return(nil, errors.New("not found"))
+				repo.On("FindTaskByID", mock.Anything, uint(999)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "task not found",
+			errMsg:  "Tugas tidak ditemukan",
 		},
 		{
 			name:   "task already completed",
@@ -278,7 +279,7 @@ func TestService_CompleteTask(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "task is already completed",
+			errMsg:  "Tugas ini sudah selesai",
 		},
 		{
 			name:   "complete task repo error",
@@ -461,10 +462,10 @@ func TestService_UpdateWorkflowTasks(t *testing.T) {
 				},
 			},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindWorkflowByID", mock.Anything, uint(999)).Return(nil, errors.New("not found"))
+				repo.On("FindWorkflowByID", mock.Anything, uint(999)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "workflow not found",
+			errMsg:  "Proses onboarding tidak ditemukan",
 		},
 		{
 			name:       "delete pending tasks error",

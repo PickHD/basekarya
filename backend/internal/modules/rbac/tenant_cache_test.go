@@ -38,7 +38,7 @@ func TestService_GetRolePermissions_CachedRoleStaysHiddenFromOtherTenant(t *test
 	require.NoError(t, err)
 
 	_, err = svc.GetRolePermissions(testutil.CtxWithTenant(2, 2, false), 1)
-	assert.EqualError(t, err, "role not found")
+	assert.EqualError(t, err, "Role tidak ditemukan")
 }
 
 func TestService_AssignPermissions_ByPlatformAdminRefreshesOwningTenant(t *testing.T) {

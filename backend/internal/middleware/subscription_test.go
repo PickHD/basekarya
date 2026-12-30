@@ -8,6 +8,7 @@ import (
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 
 	"github.com/labstack/echo/v4"
@@ -106,29 +107,40 @@ func TestSubscriptionMiddleware_RequireModule_CompanyMissingModule(t *testing.T)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 }
 
-func TestSubscriptionMiddleware_RequireModule_CompanyNoPlan(t *testing.T) {
-	mock := &mockPlanCache{
-		hasAccess: func(ctx context.Context, companyID uint, module string) (bool, error) {
-			return false, errors.New("subscription plan not found")
-		},
+func TestSubscriptionMiddleware_RequireModule_PlanLookupFails(t *testing.T) {
+	tests := map[string]struct {
+		err        error
+		wantStatus int
+	}{
+		"company without a plan": {apperror.Forbidden("no plan"), http.StatusForbidden},
+		"database failure":       {errors.New("db down"), http.StatusInternalServerError},
 	}
-	mw := NewSubscriptionMiddleware(mock)
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			mock := &mockPlanCache{
+				hasAccess: func(ctx context.Context, companyID uint, module string) (bool, error) {
+					return false, tt.err
+				},
+			}
+			mw := NewSubscriptionMiddleware(mock)
 
-	at := testutil.NewAPITest(t, http.MethodGet, "/test", nil)
+			at := testutil.NewAPITest(t, http.MethodGet, "/test", nil)
 
-	ctx := context.Background()
-	ctx = context.WithValue(ctx, constants.CompanyIDContextKey, uint(1))
-	ctx = context.WithValue(ctx, constants.IsPlatformAdminContextKey, false)
-	ctx = context.WithValue(ctx, constants.UserIDContextKey, uint(1))
-	at.Context.SetRequest(at.Context.Request().WithContext(ctx))
+			ctx := context.Background()
+			ctx = context.WithValue(ctx, constants.CompanyIDContextKey, uint(1))
+			ctx = context.WithValue(ctx, constants.IsPlatformAdminContextKey, false)
+			ctx = context.WithValue(ctx, constants.UserIDContextKey, uint(1))
+			at.Context.SetRequest(at.Context.Request().WithContext(ctx))
 
-	handler := mw.RequireModule("payroll")(func(ctx echo.Context) error {
-		return ctx.String(http.StatusOK, "ok")
-	})
+			handler := mw.RequireModule("payroll")(func(ctx echo.Context) error {
+				return ctx.String(http.StatusOK, "ok")
+			})
 
-	rec, err := at.Execute(handler)
-	require.NoError(t, err)
-	assert.Equal(t, http.StatusForbidden, rec.Code)
+			rec, err := at.Execute(handler)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantStatus, rec.Code)
+		})
+	}
 }
 
 func TestSubscriptionMiddleware_CheckEmployeeLimit(t *testing.T) {

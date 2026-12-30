@@ -2,17 +2,17 @@ package payroll
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/apperror"
 )
 
 // ErrInvalidTaxData means the stored or submitted PPh 21 data must be corrected first.
-var ErrInvalidTaxData = errors.New("invalid PPh 21 data")
+var ErrInvalidTaxData = apperror.Unprocessable("Data PPh 21 tidak valid")
 
 // IncompleteTaxYearError lists employees whose PPh 21 cannot be settled reliably, because
 // months of the year have neither a payroll nor an opening balance.
@@ -25,7 +25,7 @@ func (e *IncompleteTaxYearError) Error() string {
 	for i, emp := range e.Employees {
 		names[i] = emp.EmployeeName
 	}
-	return "months without payroll or PPh 21 opening balance for: " + strings.Join(names, ", ")
+	return "Ada bulan tanpa payroll atau saldo awal PPh 21 untuk: " + strings.Join(names, ", ")
 }
 
 // taxYear is what is known about an employee's income and PPh 21 in one year.
@@ -116,6 +116,9 @@ func employmentEnd(emp user.Employee, period time.Time) (alreadyLeft, leavesThis
 	return last.Before(period), last.Equal(period)
 }
 
+var monthNames = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+	"Agustus", "September", "Oktober", "November", "Desember"}
+
 func monthName(year, month int) string {
-	return fmt.Sprintf("%s %d", time.Month(month), year)
+	return fmt.Sprintf("%s %d", monthNames[month-1], year)
 }

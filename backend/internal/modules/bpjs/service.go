@@ -1,9 +1,9 @@
 package bpjs
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/utils"
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -23,7 +23,7 @@ type service struct{ repo Repository }
 func NewService(repo Repository) Service { return &service{repo} }
 
 // ErrRatesNotFound means no BPJS rates are configured for the period.
-var ErrRatesNotFound = errors.New("rates not configured")
+var ErrRatesNotFound = apperror.Unprocessable("Tarif BPJS belum diatur")
 
 func (s *service) CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]BPJSComponent, error) {
 	configs, err := s.repo.FindAllActive(ctx, effectiveDate)
@@ -31,7 +31,7 @@ func (s *service) CalculateAll(ctx context.Context, monthlySalary float64, effec
 		return nil, fmt.Errorf("failed to get BPJS configs: %w", err)
 	}
 	if len(configs) == 0 {
-		return nil, fmt.Errorf("%w: no BPJS rates found for %s", ErrRatesNotFound, effectiveDate.Format(time.DateOnly))
+		return nil, ErrRatesNotFound.With("Tarif BPJS per %s belum diatur", effectiveDate.Format(time.DateOnly))
 	}
 
 	seen := make(map[string]bool)
@@ -82,7 +82,7 @@ func (s *service) CalculateAll(ctx context.Context, monthlySalary float64, effec
 func (s *service) Create(ctx context.Context, req *BPJSRateConfigRequest) error {
 	from, err := time.Parse("2006-01-02", req.EffectiveFrom)
 	if err != nil {
-		return fmt.Errorf("invalid effective_from: %w", err)
+		return apperror.BadRequest("Format tanggal mulai berlaku tidak valid")
 	}
 	companyID := utils.GetCompanyIDFromCtx(ctx)
 	cfg := &BPJSRateConfig{
@@ -100,7 +100,7 @@ func (s *service) Create(ctx context.Context, req *BPJSRateConfigRequest) error 
 	if req.EffectiveUntil != nil {
 		until, err := time.Parse("2006-01-02", *req.EffectiveUntil)
 		if err != nil {
-			return fmt.Errorf("invalid effective_until: %w", err)
+			return apperror.BadRequest("Format tanggal akhir berlaku tidak valid")
 		}
 		cfg.EffectiveUntil = &until
 	}
@@ -124,13 +124,13 @@ func (s *service) Update(ctx context.Context, id uint, req *BPJSRateConfigReques
 	cfg.IsActive = req.IsActive
 	from, err := time.Parse("2006-01-02", req.EffectiveFrom)
 	if err != nil {
-		return fmt.Errorf("invalid effective_from: %w", err)
+		return apperror.BadRequest("Format tanggal mulai berlaku tidak valid")
 	}
 	cfg.EffectiveFrom = from
 	if req.EffectiveUntil != nil {
 		until, err := time.Parse("2006-01-02", *req.EffectiveUntil)
 		if err != nil {
-			return fmt.Errorf("invalid effective_until: %w", err)
+			return apperror.BadRequest("Format tanggal akhir berlaku tidak valid")
 		}
 		cfg.EffectiveUntil = &until
 	} else {

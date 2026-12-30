@@ -1,7 +1,6 @@
 package company
 
 import (
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"net/http"
 
@@ -19,8 +18,6 @@ func NewHandler(service Service) *Handler {
 func (h *Handler) GetProfile(ctx echo.Context) error {
 	company, err := h.service.GetProfile(ctx.Request().Context())
 	if err != nil {
-		logger.Errorw("Get company profile failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, "Failed to get company profile", nil, err, nil)
 	}
 
@@ -30,11 +27,11 @@ func (h *Handler) GetProfile(ctx echo.Context) error {
 func (h *Handler) UpdateProfile(ctx echo.Context) error {
 	var req UpdateCompanyProfileRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	file, err := ctx.FormFile("logo_url")
@@ -42,13 +39,11 @@ func (h *Handler) UpdateProfile(ctx echo.Context) error {
 		file = nil
 	}
 	if file != nil && file.Size > 5<<20 {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "File size exceeds 5MB limit", nil, nil, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Ukuran file maksimal 5MB", nil, nil, nil)
 	}
 
 	err = h.service.UpdateProfile(ctx.Request().Context(), &req, file)
 	if err != nil {
-		logger.Errorw("Update company profile failed : ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, "Failed to update company profile", nil, err, nil)
 	}
 

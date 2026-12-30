@@ -1,10 +1,10 @@
 package tax
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -34,7 +34,7 @@ func NewService(repo Repository) Service {
 }
 
 // ErrRatesNotFound means the rates or thresholds for the period are not configured.
-var ErrRatesNotFound = errors.New("rates not configured")
+var ErrRatesNotFound = apperror.Unprocessable("Tarif pajak belum diatur")
 
 func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*PPh21Result, error) {
 	ptkpCode := PTKPCode(maritalStatus, dependentsCount)
@@ -48,7 +48,7 @@ func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, 
 	deduped := deduplicateBrackets(brackets)
 
 	if len(deduped) == 0 {
-		return nil, fmt.Errorf("%w: no TER brackets found for category %s", ErrRatesNotFound, terCategory)
+		return nil, ErrRatesNotFound.With("Tarif TER kategori %s belum diatur", terCategory)
 	}
 
 	rate := findTERRate(deduped, grossMonthlyIncome)
@@ -78,7 +78,7 @@ func (s *service) CalculateAnnual(ctx context.Context, in AnnualTaxInput) (*Annu
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("%w: no PTKP found for status %s in %d", ErrRatesNotFound, in.PTKPCode, in.Year)
+		return nil, ErrRatesNotFound.With("PTKP status %s tahun %d belum diatur", in.PTKPCode, in.Year)
 	}
 
 	biayaJabatan := math.Round(math.Min(in.Gross*0.05, 500000*float64(in.Months)))
@@ -103,7 +103,7 @@ func (s *service) CalculateAnnual(ctx context.Context, in AnnualTaxInput) (*Annu
 func (s *service) CreateTERBracket(ctx context.Context, req *TERBracketRequest) error {
 	from, err := time.Parse("2006-01-02", req.EffectiveFrom)
 	if err != nil {
-		return fmt.Errorf("invalid effective_from: %w", err)
+		return apperror.BadRequest("Format tanggal mulai berlaku tidak valid")
 	}
 	companyID := utils.GetCompanyIDFromCtx(ctx)
 	b := &TERBracket{
@@ -117,7 +117,7 @@ func (s *service) CreateTERBracket(ctx context.Context, req *TERBracketRequest) 
 	if req.EffectiveUntil != nil {
 		until, err := time.Parse("2006-01-02", *req.EffectiveUntil)
 		if err != nil {
-			return fmt.Errorf("invalid effective_until: %w", err)
+			return apperror.BadRequest("Format tanggal akhir berlaku tidak valid")
 		}
 		b.EffectiveUntil = &until
 	}
@@ -139,13 +139,13 @@ func (s *service) UpdateTERBracket(ctx context.Context, id uint, req *TERBracket
 	bracket.Rate = *req.Rate
 	from, err := time.Parse("2006-01-02", req.EffectiveFrom)
 	if err != nil {
-		return fmt.Errorf("invalid effective_from: %w", err)
+		return apperror.BadRequest("Format tanggal mulai berlaku tidak valid")
 	}
 	bracket.EffectiveFrom = from
 	if req.EffectiveUntil != nil {
 		until, err := time.Parse("2006-01-02", *req.EffectiveUntil)
 		if err != nil {
-			return fmt.Errorf("invalid effective_until: %w", err)
+			return apperror.BadRequest("Format tanggal akhir berlaku tidak valid")
 		}
 		bracket.EffectiveUntil = &until
 	} else {

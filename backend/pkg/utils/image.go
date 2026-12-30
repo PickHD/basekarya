@@ -3,8 +3,9 @@ package utils
 import (
 	"bytes"
 	"encoding/base64"
-	"errors"
 	"strings"
+
+	"basekarya-backend/pkg/apperror"
 )
 
 func DecodeBase64Image(data string) ([]byte, error) {
@@ -15,7 +16,7 @@ func DecodeBase64Image(data string) ([]byte, error) {
 
 	decoded, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
-		return nil, errors.New("invalid base64 image data")
+		return nil, apperror.BadRequest("Gambar tidak valid")
 	}
 	return decoded, nil
 }

@@ -2,14 +2,14 @@ package payroll
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 )
 
 // ErrPayrollLocked means the payroll must stay as it is.
-var ErrPayrollLocked = errors.New("payroll cannot be deleted")
+var ErrPayrollLocked = apperror.Unprocessable("Payroll tidak bisa dihapus")
 
 // DeleteDraft deletes one draft, so that it can be generated again.
 func (s *service) DeleteDraft(ctx context.Context, id uint) error {
@@ -18,7 +18,7 @@ func (s *service) DeleteDraft(ctx context.Context, id uint) error {
 		return err
 	}
 	if payroll.Status != constants.PayrollStatusDraft {
-		return fmt.Errorf("%w: it is already paid", ErrPayrollLocked)
+		return ErrPayrollLocked.With("Payroll tidak bisa dihapus karena sudah dibayar")
 	}
 
 	years, err := s.findTaxYears(ctx, payroll.PeriodDate.Year())
@@ -26,7 +26,7 @@ func (s *service) DeleteDraft(ctx context.Context, id uint) error {
 		return err
 	}
 	if settledLater(years, *payroll) {
-		return fmt.Errorf("%w: PPh 21 was already settled in a later month, delete that payroll first", ErrPayrollLocked)
+		return ErrPayrollLocked.With("Payroll tidak bisa dihapus karena PPh 21 sudah dihitung final di bulan setelahnya. Hapus payroll bulan itu dulu.")
 	}
 
 	deleted, err := s.repo.DeleteDrafts(ctx, []uint{id})
@@ -34,7 +34,7 @@ func (s *service) DeleteDraft(ctx context.Context, id uint) error {
 		return err
 	}
 	if deleted == 0 {
-		return fmt.Errorf("%w: it is not a draft anymore", ErrPayrollLocked)
+		return ErrPayrollLocked.With("Payroll tidak bisa dihapus karena sudah bukan draft")
 	}
 	return nil
 }
@@ -54,11 +54,11 @@ func (s *service) DeleteDrafts(ctx context.Context, req *DeleteDraftsRequest) (*
 	var ids []uint
 	for _, draft := range drafts {
 		if settledLater(years, draft) {
-			name := fmt.Sprintf("Employee %d", draft.EmployeeID)
+			name := fmt.Sprintf("Karyawan %d", draft.EmployeeID)
 			if draft.Employee != nil {
 				name = draft.Employee.FullName
 			}
-			resp.Warnings = append(resp.Warnings, fmt.Sprintf("%s was kept, because PPh 21 was already settled in a later month", name))
+			resp.Warnings = append(resp.Warnings, fmt.Sprintf("%s tidak dihapus karena PPh 21 sudah dihitung final di bulan setelahnya", name))
 			continue
 		}
 		ids = append(ids, draft.ID)

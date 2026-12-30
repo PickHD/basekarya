@@ -47,12 +47,12 @@ func (m *AuthMiddleware) VerifyToken(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 
 		if tokenString == "" {
-			return response.NewResponses[any](ctx, http.StatusUnauthorized, "missing or invalid authentication token", nil, nil, nil)
+			return response.NewResponses[any](ctx, http.StatusUnauthorized, "Sesi Anda tidak valid. Silakan login kembali.", nil, nil, nil)
 		}
 
 		claims, err := m.jwtProvider.ValidateToken(tokenString)
 		if err != nil {
-			return response.NewResponses[any](ctx, http.StatusUnauthorized, "invalid or expired token", nil, err, nil)
+			return response.NewResponses[any](ctx, http.StatusUnauthorized, "Sesi Anda sudah berakhir. Silakan login kembali.", nil, err, nil)
 		}
 
 		// A token outlives the account: it stays valid after the account is deactivated or deleted.
@@ -61,7 +61,7 @@ func (m *AuthMiddleware) VerifyToken(next echo.HandlerFunc) echo.HandlerFunc {
 			return response.NewResponses[any](ctx, http.StatusInternalServerError, "failed to verify account", nil, err, nil)
 		}
 		if !active {
-			return response.NewResponses[any](ctx, http.StatusUnauthorized, "account is no longer active", nil, nil, nil)
+			return response.NewResponses[any](ctx, http.StatusUnauthorized, "Akun Anda sudah tidak aktif", nil, nil, nil)
 		}
 
 		ctx.Set("user", claims)
@@ -88,7 +88,7 @@ func (m *AuthMiddleware) GrantPermission(permission string) echo.MiddlewareFunc 
 			}
 
 			if !slices.Contains(userContext.Permissions, permission) {
-				return response.NewResponses[any](ctx, http.StatusForbidden, "You dont have access to this resource", nil, nil, nil)
+				return response.NewResponses[any](ctx, http.StatusForbidden, "Anda tidak punya akses ke fitur ini", nil, nil, nil)
 			}
 
 			return next(ctx)
@@ -117,7 +117,7 @@ func (m *AuthMiddleware) GrantAnyPermission(permissions ...string) echo.Middlewa
 			}
 
 			if !hasPermission {
-				return response.NewResponses[any](ctx, http.StatusForbidden, "You dont have access to this resource", nil, nil, nil)
+				return response.NewResponses[any](ctx, http.StatusForbidden, "Anda tidak punya akses ke fitur ini", nil, nil, nil)
 			}
 
 			return next(ctx)
@@ -130,11 +130,11 @@ func RequirePlatformAdmin(authMW *AuthMiddleware) echo.MiddlewareFunc {
 		return func(ctx echo.Context) error {
 			userContext, err := utils.GetUserContext(ctx)
 			if err != nil {
-				return response.NewResponses[any](ctx, http.StatusUnauthorized, "unauthorized", nil, err, nil)
+				return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 			}
 
 			if !userContext.IsPlatformAdmin {
-				return response.NewResponses[any](ctx, http.StatusForbidden, "platform admin access required", nil, nil, nil)
+				return response.NewResponses[any](ctx, http.StatusForbidden, "Fitur ini hanya untuk admin platform", nil, nil, nil)
 			}
 
 			return next(ctx)

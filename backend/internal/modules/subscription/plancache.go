@@ -2,6 +2,7 @@ package subscription
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/utils"
@@ -58,7 +59,7 @@ func (s *PlanCacheService) HasAccess(ctx context.Context, companyID uint, module
 		return false, fmt.Errorf("failed to query subscription features: %w", err)
 	}
 	if dbJSON == "" {
-		return false, fmt.Errorf("subscription plan not found")
+		return false, apperror.Forbidden("Paket langganan perusahaan Anda tidak ditemukan")
 	}
 
 	if setErr := s.redis.Set(ctx, key, dbJSON, 24*time.Hour); setErr != nil {

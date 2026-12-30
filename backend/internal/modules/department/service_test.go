@@ -72,7 +72,7 @@ func TestService_Create_Duplicate(t *testing.T) {
 	_, err := svc.Create(ctx, req)
 
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "already exists")
+	assert.Contains(t, err.Error(), "Nama departemen sudah dipakai")
 }
 
 func TestService_Update(t *testing.T) {

@@ -1,7 +1,6 @@
 package attendance
 
 import (
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"fmt"
@@ -27,17 +26,15 @@ func (h *Handler) Clock(ctx echo.Context) error {
 
 	var req ClockRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	resp, err := h.service.Clock(ctx.Request().Context(), userContext.UserID, &req)
 	if err != nil {
-		logger.Errorw("Clock Request failed : ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -52,8 +49,6 @@ func (h *Handler) GetTodayStatus(ctx echo.Context) error {
 
 	resp, err := h.service.GetTodayStatus(ctx.Request().Context(), userContext.UserID)
 	if err != nil {
-		logger.Errorw("Get Today Status failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -86,8 +81,6 @@ func (h *Handler) GetHistory(ctx echo.Context) error {
 
 	resp, meta, err := h.service.GetMyHistory(ctx.Request().Context(), userContext.UserID, month, year, limit, cursor)
 	if err != nil {
-		logger.Errorw("Get My History failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -99,8 +92,6 @@ func (h *Handler) GetAllAttendanceRecap(ctx echo.Context) error {
 
 	resp, meta, err := h.service.GetAllRecap(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("Get All Attendance Recap Failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -112,8 +103,6 @@ func (h *Handler) ExportAttendance(ctx echo.Context) error {
 
 	excelFile, err := h.service.GenerateExcel(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("Generate Excel Attendance Failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -127,8 +116,6 @@ func (h *Handler) ExportAttendance(ctx echo.Context) error {
 func (h *Handler) GetDashboardStats(ctx echo.Context) error {
 	resp, err := h.service.GetDashboardStats(ctx.Request().Context())
 	if err != nil {
-		logger.Errorw("Get Dashboard Stats failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

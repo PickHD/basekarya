@@ -133,7 +133,7 @@ func TestService_Clock(t *testing.T) {
 				r.On("GetTodayAttendance", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "cannot check-in, too early",
+			errMsg:  "Belum bisa check-in. Check-in dibuka 2 jam sebelum shift mulai.",
 		},
 		{
 			name:   "check-out success",
@@ -195,7 +195,7 @@ func TestService_Clock(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "you have already completed attendance for today",
+			errMsg:  "Absensi Anda hari ini sudah lengkap",
 		},
 		{
 			name:   "employee data not found",
@@ -209,7 +209,7 @@ func TestService_Clock(t *testing.T) {
 				u.On("FindByID", mock.Anything, uint(99)).Return(&user.User{}, nil)
 			},
 			wantErr: true,
-			errMsg:  "employee data not found",
+			errMsg:  "Akun ini tidak terhubung dengan data karyawan",
 		},
 		{
 			name:   "employee shift not assigned",
@@ -228,7 +228,7 @@ func TestService_Clock(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "employee shift not assigned",
+			errMsg:  "Shift Anda belum diatur. Hubungi admin perusahaan.",
 		},
 		{
 			name:   "user find error",
@@ -242,7 +242,7 @@ func TestService_Clock(t *testing.T) {
 				u.On("FindByID", mock.Anything, uint(1)).Return(nil, errors.New("db error"))
 			},
 			wantErr: true,
-			errMsg:  "employee data not found",
+			errMsg:  "db error",
 		},
 		{
 			name:   "storage upload error on check-in",
@@ -455,10 +455,10 @@ func TestService_GetTodayStatus(t *testing.T) {
 			name:   "employee not found",
 			userID: 99,
 			setupMocks: func(r *mockRepo, u *mockUserProvider) {
-				u.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				u.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "employee not found",
+			errMsg:  "record not found",
 		},
 		{
 			name:   "employee nil in user",
@@ -467,7 +467,7 @@ func TestService_GetTodayStatus(t *testing.T) {
 				u.On("FindByID", mock.Anything, uint(1)).Return(&user.User{}, nil)
 			},
 			wantErr: true,
-			errMsg:  "employee not found",
+			errMsg:  "Akun ini tidak terhubung dengan data karyawan",
 		},
 		{
 			name:   "repo error",
@@ -565,10 +565,10 @@ func TestService_GetMyHistory(t *testing.T) {
 			userID: 99,
 			cursor: "",
 			setupMocks: func(r *mockRepo, u *mockUserProvider) {
-				u.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				u.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "employee not found",
+			errMsg:  "record not found",
 		},
 		{
 			name:   "repo error",

@@ -2,7 +2,6 @@ package overtime
 
 import (
 	"basekarya-backend/pkg/constants"
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"net/http"
@@ -28,19 +27,18 @@ func (h *Handler) Create(ctx echo.Context) error {
 
 	var req OvertimeRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.UserID = userContext.UserID
 	req.EmployeeID = *userContext.EmployeeID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.Create(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("overtime create failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -75,7 +73,6 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 
 	data, meta, err := h.service.GetList(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("get overtimes failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -85,7 +82,7 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 func (h *Handler) GetDetail(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -96,8 +93,7 @@ func (h *Handler) GetDetail(ctx echo.Context) error {
 	ownerID := utils.OwnRecordsOnly(userContext, constants.VIEW_OVERTIME, constants.APPROVAL_OVERTIME)
 	data, err := h.service.GetDetail(ctx.Request().Context(), uint(id), ownerID)
 	if err != nil {
-		logger.Errorw("get overtime detail failed: ", err)
-		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Get Overtime Detail Success", data, nil, nil)
@@ -106,7 +102,7 @@ func (h *Handler) GetDetail(ctx echo.Context) error {
 func (h *Handler) ProcessAction(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -116,19 +112,18 @@ func (h *Handler) ProcessAction(ctx echo.Context) error {
 
 	var req ActionRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.ID = uint(id)
 	req.SuperAdminID = userContext.UserID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.ProcessAction(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("Process approval action overtime failed: %w", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -153,7 +148,6 @@ func (h *Handler) Export(ctx echo.Context) error {
 
 	excelFile, err := h.service.Export(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("export overtimes failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

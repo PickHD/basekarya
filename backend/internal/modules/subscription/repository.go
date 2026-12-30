@@ -1,15 +1,15 @@
 package subscription
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"context"
-	"errors"
 
 	"gorm.io/gorm"
 )
 
-var errAlreadyReviewed = errors.New("request already reviewed")
+var errAlreadyReviewed = apperror.Conflict("Permintaan ini sudah diproses")
 
 type Repository interface {
 	FindAllPlans(ctx context.Context) ([]SubscriptionPlan, error)

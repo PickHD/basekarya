@@ -2,6 +2,7 @@ package finance
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -43,18 +44,18 @@ func NewService(repo Repository, notification NotificationProvider, user UserPro
 func (s *service) CreateTransaction(ctx context.Context, req *CreateTransactionRequest) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		if req.CreatedBy == 0 {
-			return fmt.Errorf("user not found")
+			return apperror.NotFound("Data pengguna tidak ditemukan")
 		}
 
 		txDate, err := time.Parse("2006-01-02", req.TransactionDate)
 		if err != nil {
-			return fmt.Errorf("invalid transaction_date format, use YYYY-MM-DD")
+			return apperror.BadRequest("Format tanggal transaksi tidak valid")
 		}
 
 		_, err = s.repo.FindCategoryByID(ctx, req.FinanceCategoryID)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("finance category not found")
+				return apperror.NotFound("Kategori keuangan tidak ditemukan")
 			}
 			return err
 		}
@@ -201,7 +202,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 		}
 
 		if data.Status != constants.FinanceStatusPending {
-			return fmt.Errorf("cannot process transaction with status %s", data.Status)
+			return apperror.Conflict("Transaksi ini sudah diproses")
 		}
 
 		var (
@@ -222,7 +223,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			data.Status = constants.FinanceStatusRejected
 
 			if req.RejectionReason == "" {
-				return fmt.Errorf("rejection reason is required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 
 			data.RejectionReason.String = req.RejectionReason
@@ -232,7 +233,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			notificationTitle = "Transaksi Keuangan Ditolak"
 			notificationMessage = fmt.Sprintf("Transaksi keuangan %s Anda telah ditolak.", data.Type)
 		default:
-			return fmt.Errorf("invalid action: %s", req.Action)
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		err = s.repo.UpdateTransaction(ctx, data)

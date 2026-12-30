@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/utils"
@@ -31,9 +32,9 @@ const (
 )
 
 // ErrTooManyOTPRequests means a new code cannot be requested for this email yet.
-var ErrTooManyOTPRequests = errors.New("too many OTP requests, please try again later")
+var ErrTooManyOTPRequests = apperror.TooManyRequests("Terlalu banyak permintaan OTP. Coba lagi nanti.")
 
-var errInvalidOTP = errors.New("invalid or expired OTP")
+var errInvalidOTP = apperror.BadRequest("Kode OTP salah atau sudah kedaluwarsa")
 
 // normalizeEmail keeps variants of one address from getting limits of their own.
 func normalizeEmail(email string) string {

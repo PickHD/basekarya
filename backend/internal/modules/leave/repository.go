@@ -2,9 +2,9 @@ package leave
 
 import (
 	"context"
-	"errors"
 	"basekarya-backend/internal/modules/attendance"
 	"basekarya-backend/internal/modules/master"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"time"
@@ -155,7 +155,7 @@ func (r *repository) ApproveRequest(ctx context.Context, requestID uint, approve
 func (r *repository) RejectRequest(ctx context.Context, requestID uint, approverID uint, reason string) error {
 	db := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db))
 	if reason == "" {
-		return errors.New("reject reason required")
+		return apperror.BadRequest("Alasan penolakan wajib diisi")
 	}
 
 	return db.Model(&LeaveRequest{}).Where("id = ?", requestID).

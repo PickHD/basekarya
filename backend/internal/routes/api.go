@@ -3,6 +3,7 @@ package routes
 import (
 	"basekarya-backend/internal/bootstrap"
 	customMiddleware "basekarya-backend/internal/middleware"
+	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"fmt"
 	"os"
@@ -19,6 +20,7 @@ type Router struct {
 
 func newRouter(container *bootstrap.Container) *Router {
 	app := echo.New()
+	app.HTTPErrorHandler = response.HandleHTTPError
 	// The gateway sets X-Real-IP. It is only trusted from a private address, and
 	// X-Forwarded-For is never used, because the gateway passes on what the client sent.
 	app.IPExtractor = echo.ExtractIPFromRealIPHeader()

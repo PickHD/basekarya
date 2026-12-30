@@ -3,13 +3,13 @@ package onboarding
 import (
 	"bytes"
 	"context"
-	"errors"
 	"html/template"
 	"strings"
 	"time"
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
@@ -172,7 +172,7 @@ func (s *service) GetWorkflows(ctx context.Context, filter *WorkflowFilter) ([]W
 func (s *service) GetWorkflowDetail(ctx context.Context, id uint) (*WorkflowDetailResponse, error) {
 	w, err := s.repo.FindWorkflowByID(ctx, id)
 	if err != nil {
-		return nil, errors.New("workflow not found")
+		return nil, apperror.IfMissing(err, "Proses onboarding tidak ditemukan")
 	}
 
 	total_tasks := len(w.Tasks)
@@ -214,10 +214,10 @@ func (s *service) CompleteTask(ctx context.Context, taskID uint, completedByID u
 	return s.transaction.RunInTransaction(ctx, func(ctx context.Context) error {
 		task, err := s.repo.FindTaskByID(ctx, taskID)
 		if err != nil {
-			return errors.New("task not found")
+			return apperror.IfMissing(err, "Tugas tidak ditemukan")
 		}
 		if task.IsCompleted {
-			return errors.New("task is already completed")
+			return apperror.Conflict("Tugas ini sudah selesai")
 		}
 
 		if err := s.repo.CompleteTask(ctx, taskID, completedByID, req.Notes); err != nil {
@@ -278,7 +278,7 @@ func (s *service) UpdateWorkflowTasks(ctx context.Context, workflowID uint, req 
 	return s.transaction.RunInTransaction(ctx, func(ctx context.Context) error {
 		_, err := s.repo.FindWorkflowByID(ctx, workflowID)
 		if err != nil {
-			return errors.New("workflow not found")
+			return apperror.IfMissing(err, "Proses onboarding tidak ditemukan")
 		}
 
 		if err := s.repo.DeletePendingTasks(ctx, workflowID); err != nil {

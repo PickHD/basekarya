@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func newTestReimbursementService() (Service, *mockRepo, *mockStorage, *mockNotification, *mockUserProvider, *testutil.MockTransactionManager, *mockExcel) {
@@ -67,7 +68,7 @@ func TestService_Create(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorage, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr:    true,
-			errMsg:     "user id is invalid",
+			errMsg:     "Data pengguna tidak ditemukan",
 		},
 		{
 			name: "error upload fails",
@@ -96,7 +97,7 @@ func TestService_Create(t *testing.T) {
 				storage.On("UploadFileMultipart", mock.Anything, mock.Anything, mock.Anything).Return("https://storage.example.com/file.jpg", nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid date format",
+			errMsg:  "Format tanggal tidak valid",
 		},
 		{
 			name: "error repo create fails",
@@ -184,10 +185,10 @@ func TestService_GetReimburseDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error user not found",
@@ -202,7 +203,7 @@ func TestService_GetReimburseDetail(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "data user not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 	}
 
@@ -354,7 +355,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "cannot process reimburstment with status APPROVED",
+			errMsg:  "Reimbursement ini sudah diproses",
 		},
 		{
 			name: "error rejection reason required",
@@ -372,7 +373,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "rejection reason is required",
+			errMsg:  "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error not found",
@@ -382,10 +383,10 @@ func TestService_ProcessAction(t *testing.T) {
 				Action:       string(constants.ReimbursementActionApprove),
 			},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error invalid action",
@@ -402,7 +403,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid action: INVALID",
+			errMsg:  "Aksi tidak dikenal",
 		},
 		{
 			name: "error update fails",

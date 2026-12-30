@@ -224,7 +224,7 @@ func TestGenerateAll_SkipsEmployeesWhoLeftEarlier(t *testing.T) {
 		assert.Zero(t, resp.SuccessCount)
 		require.Len(t, resp.Warnings, 1)
 		assert.Contains(t, resp.Warnings[0], "Siti")
-		assert.Contains(t, resp.Warnings[0], "August 2026")
+		assert.Contains(t, resp.Warnings[0], "Agustus 2026")
 		f.repo.AssertNotCalled(t, "CreateBulk", mock.Anything, mock.Anything)
 	})
 }
@@ -320,9 +320,9 @@ func TestSaveTaxOpeningBalance(t *testing.T) {
 		records   []TaxRecord
 		message   string
 	}{
-		"employee of another company": {nil, nil, "employee not found"},
-		"month already has a payroll": {employees, taxRecords(1, 6, 8), "June 2026"},
-		"tax year has been settled":   {employees, settled, "already settled"},
+		"employee of another company": {nil, nil, "Karyawan tidak ditemukan"},
+		"month already has a payroll": {employees, taxRecords(1, 6, 8), "Juni 2026"},
+		"tax year has been settled":   {employees, settled, "sudah dihitung final"},
 	}
 	for name, tt := range rejected {
 		t.Run(name, func(t *testing.T) {

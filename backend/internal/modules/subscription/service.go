@@ -4,6 +4,7 @@ import (
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"context"
@@ -74,17 +75,17 @@ func (s *service) RequestUpgrade(ctx context.Context, req *UpgradeRequest) (*Upg
 	userID := utils.GetUserIDFromCtx(ctx)
 
 	if companyID == 0 {
-		return nil, errors.New("company not found in context")
+		return nil, apperror.Forbidden("Akun ini tidak terhubung dengan perusahaan")
 	}
 
 	targetPlan, err := s.repo.FindPlanBySlug(ctx, req.PlanSlug)
 	if err != nil {
-		return nil, errors.New("plan not found")
+		return nil, apperror.IfMissing(err, "Paket langganan tidak ditemukan")
 	}
 
 	comp, err := s.company.FindByID(ctx, companyID)
 	if err != nil {
-		return nil, errors.New("company not found")
+		return nil, apperror.IfMissing(err, "Perusahaan tidak ditemukan")
 	}
 
 	// Requesting the current plan is how a tenant makes its first payment or
@@ -92,19 +93,19 @@ func (s *service) RequestUpgrade(ctx context.Context, req *UpgradeRequest) (*Upg
 	// close to its expiry.
 	samePlan := comp.SubscriptionPlanID != nil && *comp.SubscriptionPlanID == targetPlan.ID
 	if samePlan && comp.SubscriptionStatus == constants.SubStatusActive && !renewalOpen(comp.SubscriptionExpiresAt, time.Now()) {
-		return nil, errors.New("already on this plan")
+		return nil, apperror.Conflict("Perusahaan Anda sudah memakai paket ini")
 	}
 
 	if comp.SubscriptionPlanID != nil && !samePlan {
 		currentPlan, _ := s.repo.FindPlanByID(ctx, *comp.SubscriptionPlanID)
 		if currentPlan != nil && currentPlan.PriceMonthly >= targetPlan.PriceMonthly {
-			return nil, errors.New("can only upgrade to a higher plan")
+			return nil, apperror.Unprocessable("Hanya bisa upgrade ke paket yang lebih tinggi")
 		}
 	}
 
 	pending, _ := s.repo.FindPendingRequestByCompanyID(ctx, companyID)
 	if pending != nil && pending.ID != 0 {
-		return nil, errors.New("you already have a pending upgrade request")
+		return nil, apperror.Conflict("Masih ada permintaan upgrade yang belum diproses")
 	}
 
 	currentPlanID := uint(0)
@@ -137,7 +138,7 @@ func (s *service) ListPendingRequests(ctx context.Context) ([]SubscriptionReques
 func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *ReviewRequest, proofPayment *multipart.FileHeader) error {
 	subReq, err := s.repo.FindRequestByID(ctx, requestID)
 	if err != nil {
-		return errors.New("request not found")
+		return apperror.IfMissing(err, "Permintaan upgrade tidak ditemukan")
 	}
 
 	if subReq.Status != constants.SubReqStatusPending {
@@ -146,7 +147,7 @@ func (s *service) ReviewRequest(ctx context.Context, requestID uint, req *Review
 
 	if req.Status == constants.SubReqStatusApproved {
 		if proofPayment == nil {
-			return errors.New("proof of payment is required")
+			return apperror.BadRequest("Bukti pembayaran wajib dilampirkan")
 		}
 
 		objectName := fmt.Sprintf("subscriptions/requests/%d/proof-payment-%d.jpg", requestID, time.Now().UnixNano())
@@ -210,12 +211,12 @@ type planApproval struct {
 func (s *service) preparePlanApproval(ctx context.Context, subReq *SubscriptionRequest) (*planApproval, error) {
 	comp, err := s.company.FindByID(ctx, subReq.CompanyID)
 	if err != nil {
-		return nil, errors.New("company not found")
+		return nil, apperror.IfMissing(err, "Perusahaan tidak ditemukan")
 	}
 
 	plan, err := s.repo.FindPlanByID(ctx, subReq.RequestedPlanID)
 	if err != nil {
-		return nil, errors.New("plan not found")
+		return nil, apperror.IfMissing(err, "Paket langganan tidak ditemukan")
 	}
 
 	permissionIDs, err := s.role.FindPermissionIDsByGroupNames(ctx, buildAllowedGroups(plan.Slug))

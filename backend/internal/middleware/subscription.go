@@ -37,11 +37,11 @@ func (m *SubscriptionMiddleware) RequireModule(moduleName string) echo.Middlewar
 
 			hasAccess, err := m.planCache.HasAccess(ctx.Request().Context(), companyID, moduleName)
 			if err != nil {
-				return response.NewResponses[any](ctx, http.StatusForbidden, "subscription plan not found", nil, nil, nil)
+				return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 			}
 
 			if !hasAccess {
-				return response.NewResponses[any](ctx, http.StatusForbidden, "Module not available in your subscription plan", nil, nil, nil)
+				return response.NewResponses[any](ctx, http.StatusForbidden, "Fitur ini tidak tersedia di paket langganan perusahaan Anda", nil, nil, nil)
 			}
 
 			return next(ctx)

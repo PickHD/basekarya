@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"basekarya-backend/internal/config"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/logger"
 	"io"
 	"mime/multipart"
@@ -22,6 +23,8 @@ var allowedMimeTypes = map[string]bool{
 	"application/pdf": true,
 }
 
+var errFileType = apperror.BadRequest("Format file harus JPG, PNG, WEBP, atau PDF")
+
 var allowedExtensions = map[string]bool{
 	".jpg":  true,
 	".jpeg": true,
@@ -33,7 +36,7 @@ var allowedExtensions = map[string]bool{
 func validateFileType(fileName string, contentType string) error {
 	ext := strings.ToLower(filepath.Ext(fileName))
 	if !allowedExtensions[ext] {
-		return fmt.Errorf("file type not allowed: %s", ext)
+		return errFileType
 	}
 
 	detectedType, err := detectContentType(fileName, contentType)
@@ -42,7 +45,7 @@ func validateFileType(fileName string, contentType string) error {
 	}
 
 	if !allowedMimeTypes[detectedType] {
-		return fmt.Errorf("file content type not allowed: %s", detectedType)
+		return errFileType
 	}
 
 	return nil
@@ -68,7 +71,7 @@ func detectContentType(fileName string, contentType string) (string, error) {
 	case ".pdf":
 		return "application/pdf", nil
 	default:
-		return "", fmt.Errorf("unknown file extension: %s", ext)
+		return "", errFileType
 	}
 }
 

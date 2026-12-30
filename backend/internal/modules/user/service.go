@@ -3,6 +3,7 @@ package user
 import (
 	"basekarya-backend/internal/config"
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
@@ -11,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gorm.io/gorm"
 	"mime/multipart"
 	"time"
 
@@ -42,13 +44,15 @@ type service struct {
 
 // These mean the ID does not exist in the company of the caller.
 var (
-	ErrRoleNotFound       = errors.New("role not found")
-	ErrDepartmentNotFound = errors.New("department not found")
-	ErrShiftNotFound      = errors.New("shift not found")
+	ErrRoleNotFound       = apperror.BadRequest("Role tidak ditemukan")
+	ErrDepartmentNotFound = apperror.BadRequest("Departemen tidak ditemukan")
+	ErrShiftNotFound      = apperror.BadRequest("Shift tidak ditemukan")
 )
 
+const nikTaken = "NIK sudah dipakai karyawan lain"
+
 // ErrInvalidEmploymentDate means the join date or last working date cannot be used.
-var ErrInvalidEmploymentDate = errors.New("invalid employment date")
+var ErrInvalidEmploymentDate = apperror.BadRequest("Tanggal kerja tidak valid")
 
 func NewService(repo Repository, bcrypt Hasher, storage StorageProvider, cache CacheProvider, leaveGenerator LeaveBalanceGenerator, transactionManager infrastructure.TransactionManager, subscription SubscriptionProvider, email EmailProvider) Service {
 	return &service{repo, bcrypt, storage, cache, leaveGenerator, transactionManager, subscription, email}
@@ -132,7 +136,7 @@ func (s *service) UpdateProfile(ctx context.Context, userID uint, req *UpdatePro
 	}
 
 	if user.Employee == nil {
-		return errors.New("employee data not found")
+		return apperror.NotFound("Data karyawan tidak ditemukan")
 	}
 
 	user, err = s.buildEmployeeData(ctx, user, req, file)
@@ -160,7 +164,7 @@ func (s *service) ChangePassword(ctx context.Context, userID uint, req *ChangePa
 	}
 
 	if !s.bcrypt.CheckPasswordHash(req.OldPassword, user.PasswordHash) {
-		return errors.New("invalid old password")
+		return apperror.BadRequest("Password lama salah")
 	}
 
 	hashedPassword, err := s.bcrypt.HashPassword(req.NewPassword)
@@ -249,13 +253,13 @@ func formatDate(date *time.Time) *string {
 }
 
 // parseEmploymentDate reads a YYYY-MM-DD date. An empty value means no date.
-func parseEmploymentDate(field, value string) (*time.Time, error) {
+func parseEmploymentDate(label, value string) (*time.Time, error) {
 	if value == "" {
 		return nil, nil
 	}
 	date, err := time.ParseInLocation(time.DateOnly, value, time.Local)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s must be a YYYY-MM-DD date", ErrInvalidEmploymentDate, field)
+		return nil, ErrInvalidEmploymentDate.With("%s tidak valid", label)
 	}
 	return &date, nil
 }
@@ -263,8 +267,12 @@ func parseEmploymentDate(field, value string) (*time.Time, error) {
 // checkPlacement rejects a role, department or shift of another company. An ID of 0 is not checked.
 func (s *service) checkPlacement(ctx context.Context, roleID, departmentID, shiftID uint) error {
 	if roleID > 0 {
-		if _, err := s.repo.FindRoleByID(ctx, roleID); err != nil {
+		_, err := s.repo.FindRoleByID(ctx, roleID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrRoleNotFound
+		}
+		if err != nil {
+			return err
 		}
 	}
 	if departmentID > 0 {
@@ -291,11 +299,11 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 			return nil, fmt.Errorf("failed to check employee limit: %w", err)
 		}
 		if !allowed {
-			return nil, errors.New("employee limit reached for your subscription plan. please upgrade to add more employees")
+			return nil, apperror.Forbidden("Jumlah karyawan sudah mencapai batas paket Anda. Upgrade paket untuk menambah karyawan.")
 		}
 	}
 
-	joinDate, err := parseEmploymentDate("join_date", req.JoinDate)
+	joinDate, err := parseEmploymentDate("Tanggal bergabung", req.JoinDate)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +356,7 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 		}
 
 		if err := s.repo.CreateEmployee(ctx, &newEmp); err != nil {
-			return err
+			return apperror.IfDuplicate(err, nikTaken)
 		}
 
 		return s.leaveGenerator.GenerateInitialBalance(ctx, newEmp.ID)
@@ -381,7 +389,7 @@ func (s *service) CreateEmployee(ctx context.Context, req *CreateEmployeeRequest
 func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmployeeRequest) error {
 	emp, err := s.repo.FindEmployeeByID(ctx, id)
 	if err != nil {
-		return errors.New("employee not found")
+		return apperror.IfMissing(err, "Karyawan tidak ditemukan")
 	}
 
 	if err := s.checkPlacement(ctx, req.RoleID, req.DepartmentID, req.ShiftID); err != nil {
@@ -416,21 +424,21 @@ func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmploy
 		emp.DependentsCount = *req.DependentsCount
 	}
 	if req.JoinDate != nil {
-		if emp.JoinDate, err = parseEmploymentDate("join_date", *req.JoinDate); err != nil {
+		if emp.JoinDate, err = parseEmploymentDate("Tanggal bergabung", *req.JoinDate); err != nil {
 			return err
 		}
 	}
 	if req.LastWorkingDate != nil {
-		if emp.LastWorkingDate, err = parseEmploymentDate("last_working_date", *req.LastWorkingDate); err != nil {
+		if emp.LastWorkingDate, err = parseEmploymentDate("Tanggal terakhir bekerja", *req.LastWorkingDate); err != nil {
 			return err
 		}
 	}
 	if emp.JoinDate != nil && emp.LastWorkingDate != nil && emp.LastWorkingDate.Before(*emp.JoinDate) {
-		return fmt.Errorf("%w: the last working date is before the join date", ErrInvalidEmploymentDate)
+		return ErrInvalidEmploymentDate.With("Tanggal terakhir bekerja tidak boleh sebelum tanggal bergabung")
 	}
 
 	if err := s.repo.UpdateEmployee(ctx, emp); err != nil {
-		return err
+		return apperror.IfDuplicate(err, nikTaken)
 	}
 
 	if req.RoleID > 0 && emp.User.ID > 0 {
@@ -448,7 +456,7 @@ func (s *service) UpdateEmployee(ctx context.Context, id uint, req *UpdateEmploy
 func (s *service) DeleteEmployee(ctx context.Context, id uint) error {
 	emp, err := s.repo.FindEmployeeByID(ctx, id)
 	if err != nil {
-		return errors.New("employee not found")
+		return apperror.IfMissing(err, "Karyawan tidak ditemukan")
 	}
 
 	return s.repo.DeleteUser(ctx, emp.UserID)

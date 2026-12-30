@@ -1,11 +1,10 @@
 package reimbursement
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
-	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -29,13 +28,11 @@ func (h *Handler) Create(ctx echo.Context) error {
 
 	req, err := h.parseAndValidateFormData(ctx, userContext.UserID)
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
 	err = h.service.Create(ctx.Request().Context(), req)
 	if err != nil {
-		logger.Errorw("reimburstment create failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -70,8 +67,6 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 
 	data, meta, err := h.service.GetReimbursements(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("get reimbursements failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -81,7 +76,7 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 func (h *Handler) GetDetail(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -92,9 +87,7 @@ func (h *Handler) GetDetail(ctx echo.Context) error {
 	ownerID := utils.OwnRecordsOnly(userContext, constants.VIEW_REIMBURSEMENT, constants.APPROVAL_REIMBURSEMENT)
 	data, err := h.service.GetReimburseDetail(ctx.Request().Context(), uint(id), ownerID)
 	if err != nil {
-		logger.Errorw("get reimburse detail failed: ", err)
-
-		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Get Reimbursement Detail Success", data, nil, nil)
@@ -103,7 +96,7 @@ func (h *Handler) GetDetail(ctx echo.Context) error {
 func (h *Handler) ProcessAction(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -113,20 +106,18 @@ func (h *Handler) ProcessAction(ctx echo.Context) error {
 
 	var req ActionRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.ID = uint(id)
 	req.SuperAdminID = userContext.UserID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.ProcessAction(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("Process approval action reimbursement failed: %w", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -136,16 +127,16 @@ func (h *Handler) ProcessAction(ctx echo.Context) error {
 func (h *Handler) parseAndValidateFormData(ctx echo.Context, userID uint) (*ReimbursementRequest, error) {
 	amount, err := strconv.ParseFloat(ctx.FormValue("amount"), 64)
 	if err != nil {
-		return nil, fmt.Errorf("invalid amount")
+		return nil, apperror.BadRequest("Jumlah tidak valid")
 	}
 
 	fileHeader, err := ctx.FormFile("file")
 	if err != nil {
-		return nil, fmt.Errorf("file required")
+		return nil, apperror.BadRequest("Bukti wajib dilampirkan")
 	}
 
 	if fileHeader.Size > 5*1024*1024 {
-		return nil, fmt.Errorf("file size exceeds 5MB limit")
+		return nil, apperror.BadRequest("Ukuran file maksimal 5MB")
 	}
 
 	return &ReimbursementRequest{
@@ -176,7 +167,6 @@ func (h *Handler) Export(ctx echo.Context) error {
 
 	excelFile, err := h.service.Export(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("export reimbursements failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
