@@ -127,6 +127,9 @@ func (h *Handler) CreateEmployee(ctx echo.Context) error {
 	}
 
 	result, err := h.service.CreateEmployee(ctx.Request().Context(), &req)
+	if errors.Is(err, ErrInvalidEmploymentDate) {
+		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+	}
 	if err != nil {
 		logger.Errorw("failed to create employee: ", err)
 
@@ -144,7 +147,7 @@ func (h *Handler) UpdateEmployee(ctx echo.Context) error {
 	}
 
 	err := h.service.UpdateEmployee(ctx.Request().Context(), uint(id), &req)
-	if errors.Is(err, ErrInvalidLastWorkingDate) {
+	if errors.Is(err, ErrInvalidEmploymentDate) {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
 	}
 	if err != nil {

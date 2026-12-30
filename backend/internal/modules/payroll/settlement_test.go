@@ -47,6 +47,9 @@ type settlementFixture struct {
 	svc  Service
 	repo *mockRepo
 	tax  *mockTaxProvider
+	bpjs *mockBPJSProvider
+
+	overtime *mockOvertimeProvider
 }
 
 func newSettlementFixture(month int, employees []user.Employee, records []TaxRecord, balances []TaxOpeningBalance) settlementFixture {
@@ -72,7 +75,7 @@ func newSettlementFixture(month int, employees []user.Employee, records []TaxRec
 		Return(&tax.PPh21Result{MonthlyPPh21: 200000}, nil)
 
 	svc := NewService(repo, userP, reimburse, attend, nil, nil, nil, nil, nil, loanP, overtimeP, taxP, bpjsP)
-	return settlementFixture{svc: svc, repo: repo, tax: taxP}
+	return settlementFixture{svc: svc, repo: repo, tax: taxP, bpjs: bpjsP, overtime: overtimeP}
 }
 
 func (f settlementFixture) generate(req GenerateRequest) (*GenerateResponse, error) {

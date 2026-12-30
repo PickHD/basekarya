@@ -781,7 +781,7 @@ func TestService_UpdateEmployee_LastWorkingDate(t *testing.T) {
 
 		err := svc.UpdateEmployee(ctx, 1, &UpdateEmployeeRequest{LastWorkingDate: text("15-09-2026")})
 
-		require.ErrorIs(t, err, ErrInvalidLastWorkingDate)
+		require.ErrorIs(t, err, ErrInvalidEmploymentDate)
 		repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
 	})
 }
@@ -790,7 +790,7 @@ func TestService_GetAllEmployees_LastWorkingDate(t *testing.T) {
 	last := time.Date(2026, 8, 31, 0, 0, 0, 0, time.Local)
 	svc, repo, _, _, _, _, _, _, _ := newTestUserService()
 	repo.On("FindAllEmployees", mock.Anything, 1, 10, "").Return([]User{
-		{ID: 1, Role: &rbac.Role{ID: 1}, Employee: &Employee{ID: 1, LastWorkingDate: &last}},
+		{ID: 1, Role: &rbac.Role{ID: 1}, Employee: &Employee{ID: 1, JoinDate: &last, LastWorkingDate: &last}},
 		{ID: 2, Role: &rbac.Role{ID: 1}, Employee: &Employee{ID: 2}},
 	}, int64(2), nil)
 
@@ -800,4 +800,85 @@ func TestService_GetAllEmployees_LastWorkingDate(t *testing.T) {
 	require.NotNil(t, list[0].LastWorkingDate)
 	assert.Equal(t, "2026-08-31", *list[0].LastWorkingDate)
 	assert.Nil(t, list[1].LastWorkingDate)
+	require.NotNil(t, list[0].JoinDate)
+	assert.Equal(t, "2026-08-31", *list[0].JoinDate)
+	assert.Nil(t, list[1].JoinDate)
+}
+
+func TestService_UpdateEmployee_JoinDate(t *testing.T) {
+	ctx := testutil.CtxWithTenant(1, 1, false)
+	date := func(day int) *time.Time {
+		d := time.Date(2026, 8, day, 0, 0, 0, 0, time.Local)
+		return &d
+	}
+	text := func(v string) *string { return &v }
+	tests := []struct {
+		name       string
+		join, last *string
+		want       string
+		wantErr    string
+	}{
+		{name: "set", join: text("2026-08-05"), want: "2026-08-05"},
+		{name: "left out keeps it", want: "2026-08-10"},
+		{name: "empty clears it", join: text(""), want: ""},
+		{name: "one working day", join: text("2026-08-20"), want: "2026-08-20"},
+		{name: "not a date", join: text("05-08-2026"), wantErr: "join_date"},
+		{name: "after the last working date", join: text("2026-08-21"), wantErr: "before"},
+		{name: "last working date before the join date", last: text("2026-08-09"), wantErr: "before"},
+		{name: "both moved", join: text("2026-09-01"), last: text("2026-09-30"), want: "2026-09-01"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, repo, _, _, cache, _, _, _, _ := newTestUserService()
+			emp := &Employee{ID: 1, UserID: 1, JoinDate: date(10), LastWorkingDate: date(20)}
+			repo.On("FindEmployeeByID", mock.Anything, uint(1)).Return(emp, nil)
+			repo.On("UpdateEmployee", mock.Anything, emp).Return(nil)
+			cache.On("Del", mock.Anything, mock.Anything).Return(nil)
+
+			err := svc.UpdateEmployee(ctx, 1, &UpdateEmployeeRequest{JoinDate: tt.join, LastWorkingDate: tt.last})
+
+			if tt.wantErr != "" {
+				require.ErrorIs(t, err, ErrInvalidEmploymentDate)
+				assert.ErrorContains(t, err, tt.wantErr)
+				repo.AssertNotCalled(t, "UpdateEmployee", mock.Anything, mock.Anything)
+				return
+			}
+			require.NoError(t, err)
+			got := ""
+			if emp.JoinDate != nil {
+				got = emp.JoinDate.Format(time.DateOnly)
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestService_CreateEmployee_JoinDate(t *testing.T) {
+	create := func(joinDate string) (*Employee, *mockRepo, error) {
+		svc, repo, hasher, _, _, leaveGen, _, sub, _ := newTestUserService()
+		var created *Employee
+		sub.On("CheckEmployeeLimit", mock.Anything).Return(true, nil)
+		hasher.On("HashPassword", mock.Anything).Return("hashed", nil)
+		repo.On("FindRoleByID", mock.Anything, uint(1)).Return(&rbac.Role{ID: 1}, nil)
+		repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+		repo.On("CreateEmployee", mock.Anything, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
+			created = args.Get(1).(*Employee)
+		})
+		leaveGen.On("GenerateInitialBalance", mock.Anything, mock.Anything).Return(nil)
+		_, err := svc.CreateEmployee(testutil.CtxWithTenant(1, 1, false), &CreateEmployeeRequest{FullName: "Siti", RoleID: 1, JoinDate: joinDate})
+		return created, repo, err
+	}
+
+	emp, _, err := create("2026-11-16")
+	require.NoError(t, err)
+	require.NotNil(t, emp.JoinDate)
+	assert.Equal(t, "2026-11-16", emp.JoinDate.Format(time.DateOnly))
+
+	emp, _, err = create("")
+	require.NoError(t, err)
+	assert.Nil(t, emp.JoinDate)
+
+	_, repo, err := create("16/11/2026")
+	require.ErrorIs(t, err, ErrInvalidEmploymentDate)
+	repo.AssertNotCalled(t, "CreateUser", mock.Anything, mock.Anything)
 }

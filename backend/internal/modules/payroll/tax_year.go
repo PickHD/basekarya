@@ -42,10 +42,10 @@ func (y taxYear) hasPayroll(month int) bool {
 	return slices.ContainsFunc(y.payrolls, func(r TaxRecord) bool { return int(r.PeriodDate.Month()) == month })
 }
 
-// missingMonths returns the months before the given one without any data.
-func (y taxYear) missingMonths(before int) []int {
+// missingMonths returns the months without any data, from the first one until before the last one.
+func (y taxYear) missingMonths(from, before int) []int {
 	var missing []int
-	for month := 1; month < before; month++ {
+	for month := from; month < before; month++ {
 		if !y.hasPayroll(month) && !y.coveredByOpeningBalance(month) {
 			missing = append(missing, month)
 		}
