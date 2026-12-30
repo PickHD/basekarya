@@ -3,8 +3,13 @@ package response
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"math"
+	"net/http"
 	"time"
+
+	"basekarya-backend/pkg/apperror"
+	"basekarya-backend/pkg/logger"
 
 	"github.com/labstack/echo/v4"
 )
@@ -34,17 +39,30 @@ type (
 	}
 )
 
-// NewResponses return dynamic JSON responses
+const internalErrorMessage = "Terjadi gangguan di server. Coba lagi nanti."
+
+// NewResponses return dynamic JSON responses. An apperror sets its own status and message, and
+// any other error that a handler answers with 5xx is logged and hidden from the user.
 func NewResponses[T any](ctx echo.Context, statusCode int, message string, data T, err error, meta *Meta) error {
 	var errVal any
 	var msgVal = message
 
 	if err != nil {
-		if he, ok := err.(*echo.HTTPError); ok {
+		var appErr *apperror.Error
+		if statusCode >= http.StatusInternalServerError {
+			appErr = apperror.From(err)
+		} else {
+			// the handler chose its answer, so only an explicit apperror changes it
+			_ = errors.As(err, &appErr)
+		}
+
+		if appErr != nil {
+			statusCode, msgVal, errVal = appErr.Status, appErr.Message, appErr.Message
+		} else if statusCode >= http.StatusInternalServerError {
+			logger.Errorw("request failed", "method", ctx.Request().Method, "path", ctx.Path(), "error", err)
+			msgVal, errVal = internalErrorMessage, internalErrorMessage
+		} else if he, ok := err.(*echo.HTTPError); ok {
 			errVal = he.Message
-		} else if statusCode >= 500 {
-			errVal = "internal server error"
-			msgVal = "internal server error"
 		} else {
 			errVal = err.Error()
 		}
@@ -110,4 +128,29 @@ func DecodeCursor(cursor string, targetStruct interface{}) error {
 	}
 
 	return json.Unmarshal(b, targetStruct)
+}
+
+// HandleHTTPError answers errors that no handler did, such as an unknown route.
+func HandleHTTPError(err error, ctx echo.Context) {
+	if ctx.Response().Committed {
+		return
+	}
+
+	status := http.StatusInternalServerError
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		status = he.Code
+	}
+
+	message := "Permintaan tidak valid"
+	switch status {
+	case http.StatusNotFound:
+		message = "Halaman atau data tidak ditemukan"
+	case http.StatusRequestEntityTooLarge:
+		message = "File terlalu besar"
+	}
+
+	if err := NewResponses[any](ctx, status, message, nil, err, nil); err != nil {
+		logger.Errorw("failed to send error response", "error", err)
+	}
 }

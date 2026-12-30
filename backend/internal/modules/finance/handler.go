@@ -1,7 +1,6 @@
 package finance
 
 import (
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"net/http"
@@ -26,19 +25,17 @@ func (h *Handler) CreateTransaction(ctx echo.Context) error {
 
 	var req CreateTransactionRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.CreatedBy = userContext.UserID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.CreateTransaction(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("finance transaction create failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -67,8 +64,6 @@ func (h *Handler) GetAllTransactions(ctx echo.Context) error {
 
 	data, meta, err := h.service.GetTransactions(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("get finance transactions failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -78,14 +73,12 @@ func (h *Handler) GetAllTransactions(ctx echo.Context) error {
 func (h *Handler) GetTransactionDetail(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	data, err := h.service.GetTransactionDetail(ctx.Request().Context(), uint(id))
 	if err != nil {
-		logger.Errorw("get finance transaction detail failed: ", err)
-
-		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Get Finance Transaction Detail Success", data, nil, nil)
@@ -94,7 +87,7 @@ func (h *Handler) GetTransactionDetail(ctx echo.Context) error {
 func (h *Handler) ProcessAction(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	userContext, err := utils.GetUserContext(ctx)
@@ -104,20 +97,18 @@ func (h *Handler) ProcessAction(ctx echo.Context) error {
 
 	var req ActionRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	req.ID = uint(id)
 	req.SuperAdminID = userContext.UserID
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.ProcessAction(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("process approval action finance failed: %w", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -139,7 +130,6 @@ func (h *Handler) ExportTransactions(ctx echo.Context) error {
 
 	excelFile, err := h.service.ExportTransactions(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("export finance transactions failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -151,17 +141,15 @@ func (h *Handler) ExportTransactions(ctx echo.Context) error {
 func (h *Handler) CreateCategory(ctx echo.Context) error {
 	var req CategoryRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err := h.service.CreateCategory(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("finance category create failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -173,8 +161,6 @@ func (h *Handler) GetCategories(ctx echo.Context) error {
 
 	data, err := h.service.GetCategories(ctx.Request().Context(), catType)
 	if err != nil {
-		logger.Errorw("get finance categories failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -184,22 +170,20 @@ func (h *Handler) GetCategories(ctx echo.Context) error {
 func (h *Handler) UpdateCategory(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	var req CategoryRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.UpdateCategory(ctx.Request().Context(), uint(id), &req)
 	if err != nil {
-		logger.Errorw("finance category update failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -209,13 +193,11 @@ func (h *Handler) UpdateCategory(ctx echo.Context) error {
 func (h *Handler) DeleteCategory(ctx echo.Context) error {
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.DeleteCategory(ctx.Request().Context(), uint(id))
 	if err != nil {
-		logger.Errorw("finance category delete failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -228,8 +210,6 @@ func (h *Handler) GetDashboard(ctx echo.Context) error {
 
 	data, err := h.service.GetDashboard(ctx.Request().Context(), startDate, endDate)
 	if err != nil {
-		logger.Errorw("get finance dashboard failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

@@ -65,6 +65,18 @@ describe("useReimbursement", () => {
 describe("useCreateReimbursement", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("should say why it failed", async () => {
+    (api.post as ReturnType<typeof vi.fn>).mockRejectedValue({
+      response: { status: 400, data: { message: "Ukuran file maksimal 5MB" } },
+    });
+    const { wrapper } = createQueryWrapper();
+    const { result } = renderHook(() => useCreateReimbursement(), { wrapper });
+
+    result.current.mutate({ title: "Transport", description: "", amount: 1000, date: "2026-12-01" });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ukuran file maksimal 5MB"));
+  });
+
   it("should create reimbursement with FormData", async () => {
     (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { message: "ok" } });
 

@@ -1,7 +1,6 @@
 package master
 
 import (
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"net/http"
 
@@ -19,8 +18,6 @@ func NewHandler(service Service) *Handler {
 func (h *Handler) GetShifts(ctx echo.Context) error {
 	resp, err := h.service.GetAllShifts(ctx.Request().Context())
 	if err != nil {
-		logger.Errorw("get shifts failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -31,8 +28,6 @@ func (h *Handler) GetLeaveTypes(ctx echo.Context) error {
 	resp, err := h.service.GetAllLeaveTypes(ctx.Request().Context())
 
 	if err != nil {
-		logger.Errorw("get leave types failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

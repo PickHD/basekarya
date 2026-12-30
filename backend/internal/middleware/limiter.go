@@ -32,7 +32,7 @@ func (m *RateLimiterMiddleware) Init() echo.MiddlewareFunc {
 		},
 		DenyHandler: func(context echo.Context, identifier string, err error) error {
 			return response.NewResponses[any](context,
-				http.StatusTooManyRequests, "Too many login attempts. Please try again in 1 minute.", nil, nil, nil)
+				http.StatusTooManyRequests, "Terlalu banyak percobaan login. Coba lagi dalam 1 menit.", nil, nil, nil)
 		},
 	})
 }

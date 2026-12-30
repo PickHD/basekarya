@@ -1,6 +1,7 @@
 package tax
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/utils"
 	"context"
 	"errors"
@@ -63,7 +64,7 @@ func (r *repository) FindTERBracketByID(ctx context.Context, id uint) (*TERBrack
 	err := r.scopedDB(ctx).Where("id = ?", id).First(&bracket).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("TER bracket not found")
+			return nil, apperror.NotFound("Tarif TER tidak ditemukan")
 		}
 		return nil, err
 	}
@@ -120,7 +121,7 @@ func (r *repository) FindPTKPConfigByID(ctx context.Context, id uint) (*PTKPConf
 	err := utils.GetDBFromContext(ctx, r.db).Where("id = ?", id).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("PTKP config not found")
+			return nil, apperror.NotFound("PTKP tidak ditemukan")
 		}
 		return nil, err
 	}

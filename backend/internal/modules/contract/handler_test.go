@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_Upsert(t *testing.T) {
@@ -130,9 +131,9 @@ func TestHandler_GetDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetDetail", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				svc.On("GetDetail", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 	}
 
@@ -171,9 +172,9 @@ func TestHandler_GetByEmployee(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"employeeId": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetByEmployeeID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				svc.On("GetByEmployeeID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 	}
 
@@ -212,9 +213,9 @@ func TestHandler_Delete(t *testing.T) {
 			name:       "error",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("Delete", mock.Anything, uint(99)).Return(errors.New("not found"))
+				svc.On("Delete", mock.Anything, uint(99)).Return(gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 	}
 

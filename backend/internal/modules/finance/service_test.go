@@ -66,7 +66,7 @@ func TestService_CreateTransaction(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, userProv *mockUserProvider, notif *mockNotificationProvider) {},
 			wantErr:    true,
-			errMsg:     "user not found",
+			errMsg:     "Data pengguna tidak ditemukan",
 		},
 		{
 			name: "error invalid date format",
@@ -79,7 +79,7 @@ func TestService_CreateTransaction(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, userProv *mockUserProvider, notif *mockNotificationProvider) {},
 			wantErr:    true,
-			errMsg:     "invalid transaction_date format, use YYYY-MM-DD",
+			errMsg:     "Format tanggal transaksi tidak valid",
 		},
 		{
 			name: "error category not found",
@@ -94,7 +94,7 @@ func TestService_CreateTransaction(t *testing.T) {
 				repo.On("FindCategoryByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "finance category not found",
+			errMsg:  "Kategori keuangan tidak ditemukan",
 		},
 		{
 			name: "error create transaction fails",
@@ -165,7 +165,7 @@ func TestService_GetTransactionDetail(t *testing.T) {
 			name: "not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindTransactionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindTransactionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -313,7 +313,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "cannot process transaction with status APPROVED",
+			errMsg:  "Transaksi ini sudah diproses",
 		},
 		{
 			name: "error rejection reason required",
@@ -329,7 +329,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "rejection reason is required",
+			errMsg:  "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error invalid action",
@@ -345,7 +345,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid action: INVALID",
+			errMsg:  "Aksi tidak dikenal",
 		},
 		{
 			name: "error transaction not found",
@@ -355,10 +355,10 @@ func TestService_ProcessAction(t *testing.T) {
 				Action:       string(constants.FinanceActionApprove),
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotificationProvider) {
-				repo.On("FindTransactionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindTransactionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 	}
 
@@ -567,7 +567,7 @@ func TestService_UpdateCategory(t *testing.T) {
 				Type: "INCOME",
 			},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindCategoryByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindCategoryByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},

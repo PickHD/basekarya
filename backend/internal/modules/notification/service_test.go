@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_GetList(t *testing.T) {
@@ -80,7 +81,7 @@ func TestService_MarkAsRead(t *testing.T) {
 		{
 			name: "not found",
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByIDAndUserID", mock.Anything, uint(99), uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindByIDAndUserID", mock.Anything, uint(99), uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},

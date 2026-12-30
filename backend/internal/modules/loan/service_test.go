@@ -67,7 +67,7 @@ func TestService_Create(t *testing.T) {
 				repo.On("FindActiveLoanByUserID", mock.Anything, uint(1)).Return(&Loan{ID: 1, Status: constants.LoanStatusApproved}, nil)
 			},
 			wantErr: true,
-			errMsg:  "users still have loan",
+			errMsg:  "Masih ada kasbon yang belum selesai",
 		},
 		{
 			name: "error user not found",
@@ -78,7 +78,7 @@ func TestService_Create(t *testing.T) {
 			setupMocks: func(repo *mockRepo, notif *mockNotification, userProv *mockUserProvider) {
 			},
 			wantErr: true,
-			errMsg:  "user not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 		{
 			name: "error exceeds maximum amount",
@@ -93,7 +93,7 @@ func TestService_Create(t *testing.T) {
 				repo.On("FindActiveLoanByUserID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "cannot exceed maximum loan request",
+			errMsg:  "Jumlah kasbon maksimal Rp10.000.000",
 		},
 		{
 			name: "error repo create fails",
@@ -218,10 +218,10 @@ func TestService_GetLoanDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error data user not found",
@@ -234,7 +234,7 @@ func TestService_GetLoanDetail(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "data user not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 	}
 
@@ -395,7 +395,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "cannot process loan with status APPROVED",
+			errMsg:  "Kasbon ini sudah diproses",
 		},
 		{
 			name: "error rejection reason required",
@@ -413,7 +413,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "rejection reason is required",
+			errMsg:  "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error loan not found",
@@ -423,10 +423,10 @@ func TestService_ProcessAction(t *testing.T) {
 				Action:       string(constants.LoanActionApprove),
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error invalid action",
@@ -443,7 +443,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid action: INVALID",
+			errMsg:  "Aksi tidak dikenal",
 		},
 		{
 			name: "error update fails",

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_GetProfile(t *testing.T) {
@@ -47,7 +48,7 @@ func TestService_GetProfile(t *testing.T) {
 			name: "repo error",
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
 				cache.On("Get", mock.Anything, mock.AnythingOfType("string")).Return("", errors.New("cache miss"))
-				repo.On("FindByID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -103,7 +104,7 @@ func TestService_UpdateProfile(t *testing.T) {
 				Name: "Updated Co",
 			},
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
-				repo.On("FindByID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},

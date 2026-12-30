@@ -42,8 +42,8 @@ import { PTKP_CODES } from "../types";
 import type { PTKPConfig } from "../types";
 
 const formSchema = z.object({
-  code: z.string().min(1, "Code is required"),
-  annual_amount: z.coerce.number().min(0, "Amount must be positive"),
+  code: z.string().min(1, "Kode wajib diisi"),
+  annual_amount: z.coerce.number().min(0, "Jumlah tidak boleh minus"),
   effective_year: z.coerce.number().int().min(2000).max(2100),
 });
 

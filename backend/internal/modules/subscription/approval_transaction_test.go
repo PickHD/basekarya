@@ -89,7 +89,7 @@ func TestRepository_UpdateRequest_OnlyReviewsPendingRequestOnce(t *testing.T) {
 	require.NoError(t, repo.UpdateRequest(ctx, first))
 
 	second.Status, second.Notes = constants.SubReqStatusRejected, "second"
-	require.EqualError(t, repo.UpdateRequest(ctx, second), "request already reviewed")
+	require.EqualError(t, repo.UpdateRequest(ctx, second), "Permintaan ini sudah diproses")
 
 	stored, err := repo.FindRequestByID(ctx, 1)
 	require.NoError(t, err)

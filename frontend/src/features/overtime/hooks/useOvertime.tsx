@@ -4,6 +4,7 @@ import type {
   OvertimeFilter,
 } from "@/features/overtime/types";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OvertimeActionPayload } from "../types";
@@ -49,7 +50,7 @@ export const useCreateOvertime = () => {
       toast.success("Pengajuan lembur berhasil dikirim!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal Mengajukan lembur");
+      toast.error(getErrorMessage(error, "Gagal mengajukan lembur"));
     },
   });
 };
@@ -79,9 +80,7 @@ export const useOvertimeAction = () => {
       toast.success(`Lembur berhasil ${actionMsg}`);
     },
     onError: (error: any) => {
-      const errMsg =
-        error.response?.data?.error || "Terjadi kesalahan saat memproses aksi";
-      toast.error(errMsg);
+      toast.error(getErrorMessage(error, "Gagal memproses aksi"));
     },
   });
 };
@@ -104,8 +103,8 @@ export const useExportOvertimes = () => {
       link.click();
       link.parentNode?.removeChild(link);
     },
-    onError: () => {
-      toast.error("Gagal mengunduh data");
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     },
   });
 };

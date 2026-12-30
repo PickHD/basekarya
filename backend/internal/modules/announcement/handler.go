@@ -1,7 +1,6 @@
 package announcement
 
 import (
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"net/http"
 
@@ -19,17 +18,15 @@ func NewHandler(service Service) *Handler {
 func (h *Handler) PublishAnnouncement(ctx echo.Context) error {
 	var req CreateAnnouncementRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err := h.service.Publish(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("Publish Announcement failed : ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

@@ -2,6 +2,7 @@ package reimbursement
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -40,7 +41,7 @@ func NewService(repo Repository, storage StorageProvider, notification Notificat
 func (s *service) Create(ctx context.Context, req *ReimbursementRequest) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		if req.UserID == 0 {
-			return fmt.Errorf("user id is invalid")
+			return apperror.NotFound("Data pengguna tidak ditemukan")
 		}
 
 		ext := filepath.Ext(req.File.Filename)
@@ -56,7 +57,7 @@ func (s *service) Create(ctx context.Context, req *ReimbursementRequest) error {
 
 		dateExpense, err := time.Parse(constants.DefaultTimeFormat, req.Date)
 		if err != nil {
-			return fmt.Errorf("invalid date format: %w", err)
+			return apperror.BadRequest("Format tanggal tidak valid")
 		}
 
 		reimburstment := &Reimbursement{
@@ -105,7 +106,7 @@ func (s *service) GetReimburseDetail(ctx context.Context, id, ownerID uint) (*Re
 	}
 
 	if detail.User.ID == 0 {
-		return nil, fmt.Errorf("data user not found")
+		return nil, apperror.NotFound("Data karyawan tidak ditemukan")
 	}
 
 	rejectionReason := ""
@@ -161,7 +162,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 
 		// check data only reimburstment with status PENDING can do further process action
 		if data.Status != constants.ReimbursementStatusPending {
-			return fmt.Errorf("cannot process reimburstment with status %s", data.Status)
+			return apperror.Conflict("Reimbursement ini sudah diproses")
 		}
 
 		var (
@@ -182,7 +183,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 
 			// if rejected, reason become required
 			if req.RejectionReason == "" {
-				return fmt.Errorf("rejection reason is required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 
 			data.RejectionReason.String = req.RejectionReason
@@ -192,7 +193,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			notificationTitle = "Permintaan Ditolak"
 			notificationMessage = "Reimburse Anda telah ditolak oleh Admin."
 		default:
-			return fmt.Errorf("invalid action: %s", req.Action)
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		err = s.repo.Update(ctx, data)

@@ -6,6 +6,7 @@ import type {
   Reimbursement,
 } from "@/features/reimbursement/types";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import type { Meta } from "@/types/api";
@@ -61,6 +62,9 @@ export const useCreateReimbursement = () => {
       queryClient.invalidateQueries({ queryKey: ["reimbursements"] });
       navigate("/reimbursement");
     },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengajukan reimbursement"));
+    },
   });
 };
 
@@ -90,9 +94,7 @@ export const useReimbursementAction = () => {
       );
     },
     onError: (error: any) => {
-      const errMsg =
-        error.response?.data?.error || "Terjadi kesalahan saat memproses aksi";
-      toast.error(errMsg);
+      toast.error(getErrorMessage(error, "Gagal memproses aksi"));
     },
   });
 };
@@ -115,8 +117,8 @@ export const useExportReimbursements = () => {
       link.click();
       link.parentNode?.removeChild(link);
     },
-    onError: () => {
-      toast.error("Gagal mengunduh data");
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     },
   });
 };

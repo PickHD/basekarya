@@ -67,7 +67,7 @@ describe("useUpdateProfile", () => {
     result.current.mutate(new FormData());
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(toast.error).toHaveBeenCalledWith("Update Profile Failed", {
+    expect(toast.error).toHaveBeenCalledWith("Gagal menyimpan profil", {
       description: "Invalid email",
     });
   });
@@ -89,7 +89,7 @@ describe("useUpdateProfile", () => {
     result.current.mutate(new FormData());
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(toast.error).toHaveBeenCalledWith("Validation Failed", {
+    expect(toast.error).toHaveBeenCalledWith("Gagal menyimpan profil", {
       description: "Email is required, Name is required",
     });
   });
@@ -125,7 +125,7 @@ describe("useChangePassword", () => {
     result.current.mutate({ old_password: "wrong", new_password: "new456" });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(toast.error).toHaveBeenCalledWith("Change Password Failed", {
+    expect(toast.error).toHaveBeenCalledWith("Gagal mengganti password", {
       description: "Wrong password",
     });
   });

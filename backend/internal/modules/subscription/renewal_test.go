@@ -51,7 +51,7 @@ func TestService_RequestUpgrade_RenewalWindow(t *testing.T) {
 			if tt.allowed {
 				require.NoError(t, err)
 			} else {
-				require.EqualError(t, err, "already on this plan")
+				require.EqualError(t, err, "Perusahaan Anda sudah memakai paket ini")
 			}
 		})
 	}

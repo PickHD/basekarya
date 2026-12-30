@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type {
   CreateRequisitionPayload,
@@ -40,7 +41,7 @@ export const useCreateRequisition = () => {
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to create requisition");
+      toast.error(getErrorMessage(error, "Gagal membuat permintaan rekrutmen"));
     },
   });
 };
@@ -57,7 +58,7 @@ export const useSubmitRequisition = () => {
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to submit requisition");
+      toast.error(getErrorMessage(error, "Gagal mengajukan permintaan rekrutmen"));
     },
   });
 };
@@ -74,7 +75,7 @@ export const useRequisitionAction = () => {
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to process action");
+      toast.error(getErrorMessage(error, "Gagal memproses aksi"));
     },
   });
 };
@@ -91,7 +92,7 @@ export const useCloseRequisition = () => {
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to close requisition");
+      toast.error(getErrorMessage(error, "Gagal menutup permintaan rekrutmen"));
     },
   });
 };
@@ -108,7 +109,7 @@ export const useDeleteRequisition = () => {
       queryClient.invalidateQueries({ queryKey: ["requisitions"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to delete requisition");
+      toast.error(getErrorMessage(error, "Gagal menghapus permintaan rekrutmen"));
     },
   });
 };

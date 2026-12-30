@@ -26,10 +26,10 @@ import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 
 const schema = z.object({
-  employee_id: z.string().min(1, "Employee is required"),
+  employee_id: z.string().min(1, "Karyawan wajib dipilih"),
   contract_type: z.enum(["PKWT", "PKWTT"]),
   contract_number: z.string().optional(),
-  start_date: z.string().min(1, "Start date is required"),
+  start_date: z.string().min(1, "Tanggal mulai wajib diisi"),
   end_date: z.string().optional(),
   notes: z.string().optional(),
 });

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func newTestAssetService() (Service, *mockRepo, *mockNotification, *mockUserProvider, *testutil.MockTransactionManager, *mockExcel) {
@@ -206,7 +207,7 @@ func TestService_GetAssetDetail(t *testing.T) {
 					Condition:       constants.AssetConditionGood,
 					AssetCategory:   AssetCategory{ID: 1, Name: "Laptop"},
 				}, nil)
-				repo.On("FindActiveAssignmentByAssetID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindActiveAssignmentByAssetID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: false,
 		},
@@ -235,7 +236,7 @@ func TestService_GetAssetDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindAssetByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindAssetByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -334,7 +335,7 @@ func TestService_UpdateAsset(t *testing.T) {
 			name: "error not found",
 			req:  &UpdateAssetRequest{ID: 99},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindAssetByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindAssetByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -389,7 +390,7 @@ func TestService_CreateAssignment(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr:    true,
-			errMsg:     "user not found",
+			errMsg:     "Data karyawan tidak ditemukan",
 		},
 		{
 			name: "error asset not found",
@@ -399,10 +400,10 @@ func TestService_CreateAssignment(t *testing.T) {
 				AssetID:    99,
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification, userProv *mockUserProvider) {
-				repo.On("FindAssetByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindAssetByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "asset not found",
+			errMsg:  "Aset tidak ditemukan",
 		},
 		{
 			name: "error asset not available",
@@ -415,7 +416,7 @@ func TestService_CreateAssignment(t *testing.T) {
 				repo.On("FindAssetByID", mock.Anything, uint(1)).Return(&Asset{ID: 1, Status: constants.AssetStatusAssigned}, nil)
 			},
 			wantErr: true,
-			errMsg:  "asset is not available for assignment",
+			errMsg:  "Aset ini sedang tidak tersedia",
 		},
 		{
 			name: "error create assignment fails",
@@ -522,7 +523,7 @@ func TestService_GetAssignmentDetail(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "data user not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 	}
 
@@ -652,7 +653,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "cannot process assignment with status ACTIVE",
+			errMsg:  "Permintaan aset ini sudah diproses",
 		},
 		{
 			name: "error rejection reason required",
@@ -670,7 +671,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "rejection reason is required",
+			errMsg:  "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error not found",
@@ -680,10 +681,10 @@ func TestService_ProcessAction(t *testing.T) {
 				Action:       string(constants.AssetAssignmentActionApprove),
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification) {
-				repo.On("FindAssignmentByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindAssignmentByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error invalid action",
@@ -700,7 +701,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid action: INVALID",
+			errMsg:  "Aksi tidak dikenal",
 		},
 	}
 
@@ -754,16 +755,16 @@ func TestService_ProcessReturn(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "cannot return assignment with status RETURNED",
+			errMsg:  "Aset ini tidak sedang dipinjam",
 		},
 		{
 			name: "error not found",
 			req:  &ReturnRequest{ID: 99},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindAssignmentByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindAssignmentByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 	}
 

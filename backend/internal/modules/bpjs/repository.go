@@ -1,6 +1,7 @@
 package bpjs
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/utils"
 	"context"
 	"errors"
@@ -77,7 +78,7 @@ func (r *repository) FindByID(ctx context.Context, id uint) (*BPJSRateConfig, er
 	err := r.scopedDB(ctx).Where("id = ?", id).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("BPJS rate config not found")
+			return nil, apperror.NotFound("Tarif BPJS tidak ditemukan")
 		}
 		return nil, err
 	}

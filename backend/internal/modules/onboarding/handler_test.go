@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_CreateWorkflow(t *testing.T) {
@@ -154,7 +155,7 @@ func TestHandler_GetWorkflowDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "999"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetWorkflowDetail", mock.Anything, uint(999)).Return(nil, errors.New("not found"))
+				svc.On("GetWorkflowDetail", mock.Anything, uint(999)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -206,9 +207,9 @@ func TestHandler_CompleteTask(t *testing.T) {
 			pathParams: map[string]string{"id": "1"},
 			body:       CompleteTaskRequest{Notes: "Done"},
 			setupMocks: func(svc *mockService) {
-				svc.On("CompleteTask", mock.Anything, uint(1), uint(1), mock.AnythingOfType("*onboarding.CompleteTaskRequest")).Return(errors.New("not found"))
+				svc.On("CompleteTask", mock.Anything, uint(1), uint(1), mock.AnythingOfType("*onboarding.CompleteTaskRequest")).Return(gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 	}
 
@@ -277,9 +278,9 @@ func TestHandler_UpdateWorkflowTasks(t *testing.T) {
 				},
 			},
 			setupMocks: func(svc *mockService) {
-				svc.On("UpdateWorkflowTasks", mock.Anything, uint(1), mock.AnythingOfType("*onboarding.UpdateWorkflowTasksRequest")).Return(errors.New("not found"))
+				svc.On("UpdateWorkflowTasks", mock.Anything, uint(1), mock.AnythingOfType("*onboarding.UpdateWorkflowTasksRequest")).Return(gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 	}
 

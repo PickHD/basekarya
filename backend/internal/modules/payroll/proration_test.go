@@ -167,5 +167,5 @@ func TestGenerateAll_WarnsAboutNegativeNetSalary(t *testing.T) {
 	assert.Negative(t, f.created(t)[0].NetSalary)
 	require.Len(t, resp.Warnings, 1)
 	assert.Contains(t, resp.Warnings[0], "Siti")
-	assert.Contains(t, resp.Warnings[0], "negative")
+	assert.Contains(t, resp.Warnings[0], "minus")
 }

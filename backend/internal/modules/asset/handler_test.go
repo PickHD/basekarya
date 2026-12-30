@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_CreateCategory(t *testing.T) {
@@ -191,9 +192,9 @@ func TestHandler_GetAssetDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetAssetDetail", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				svc.On("GetAssetDetail", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:       "invalid id",

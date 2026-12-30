@@ -23,8 +23,8 @@ import { Loader2, Upload } from "lucide-react";
 import { useAddApplicant } from "../hooks/useApplicant";
 
 const schema = z.object({
-  full_name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
+  full_name: z.string().min(2, "Nama minimal 2 karakter"),
+  email: z.string().email("Format email tidak valid"),
   phone_number: z.string().optional(),
 });
 

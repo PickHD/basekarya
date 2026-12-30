@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type {
   LoginPayload,
@@ -27,30 +28,7 @@ export const useLogin = () => {
     },
 
     onError: (error: any) => {
-      const responseData = error.response?.data;
-
-      let title = "Login Failed";
-      let description = responseData?.message || "Failed to login";
-
-      if (responseData?.error) {
-        if (
-          responseData.error.errors &&
-          Array.isArray(responseData.error.errors)
-        ) {
-          title = "Validation Failed";
-          description = responseData.error.errors
-            .map((err: any) => err.message)
-            .join(", ");
-        } else if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
-      toast.error(title, {
-        description: description,
-      });
+      toast.error("Login gagal", { description: getErrorMessage(error, "Gagal login") });
     },
   });
 };
@@ -79,16 +57,6 @@ export const useLogout = () => {
   return { logout };
 };
 
-const describePasswordResetError = (error: any, fallback: string): string => {
-  if (error.response?.status === 429) {
-    return "Terlalu banyak permintaan. Tunggu beberapa saat, lalu coba lagi.";
-  }
-  const responseData = error.response?.data;
-  if (responseData?.error?.message) return responseData.error.message;
-  if (typeof responseData?.error === "string") return responseData.error;
-  return responseData?.message || fallback;
-};
-
 export const useForgotPassword = () => {
   return useMutation({
     mutationFn: async (payload: ForgotPasswordPayload) => {
@@ -97,7 +65,7 @@ export const useForgotPassword = () => {
     },
     onError: (error: any) => {
       toast.error("Gagal", {
-        description: describePasswordResetError(error, "Gagal mengirim OTP"),
+        description: getErrorMessage(error, "Gagal mengirim OTP"),
       });
     },
   });
@@ -111,7 +79,7 @@ export const useVerifyOTP = () => {
     },
     onError: (error: any) => {
       toast.error("Gagal", {
-        description: describePasswordResetError(error, "Gagal verifikasi OTP"),
+        description: getErrorMessage(error, "Gagal verifikasi OTP"),
       });
     },
   });
@@ -125,7 +93,7 @@ export const useResetPassword = () => {
     },
     onError: (error: any) => {
       toast.error("Gagal", {
-        description: describePasswordResetError(error, "Gagal mereset kata sandi"),
+        description: getErrorMessage(error, "Gagal mereset kata sandi"),
       });
     },
   });
@@ -138,24 +106,7 @@ export const useRegister = () => {
       return data;
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-      let title = "Registrasi Gagal";
-      let description = responseData?.message || "Gagal mendaftar";
-
-      if (responseData?.error) {
-        if (responseData.error.errors && Array.isArray(responseData.error.errors)) {
-          title = "Validation Failed";
-          description = responseData.error.errors
-            .map((err: any) => err.message)
-            .join(", ");
-        } else if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
-      toast.error(title, { description });
+      toast.error("Registrasi gagal", { description: getErrorMessage(error, "Gagal mendaftar") });
     },
   });
 };

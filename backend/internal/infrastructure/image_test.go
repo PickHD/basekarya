@@ -11,6 +11,8 @@ import (
 	"io"
 	"testing"
 
+	"basekarya-backend/pkg/apperror"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/image/tiff"
@@ -67,7 +69,17 @@ func TestCompressImage_RefusesOtherFormats(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := compressImage(r)
 
-			assert.ErrorContains(t, err, "unsupported image format")
+			assert.EqualError(t, err, "Format gambar harus JPG atau PNG")
 		})
 	}
+}
+
+func TestCompressImage_CorruptImage(t *testing.T) {
+	whole, err := io.ReadAll(encodedImage(t, 100, 100, png.Encode))
+	require.NoError(t, err)
+
+	_, err = compressImage(bytes.NewReader(whole[:len(whole)/2]))
+
+	require.NotNil(t, apperror.From(err))
+	assert.EqualError(t, err, "Gambar rusak atau tidak bisa dibaca")
 }

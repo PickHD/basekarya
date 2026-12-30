@@ -85,7 +85,7 @@ func TestCalculateAll_NoConfig(t *testing.T) {
 	repo.On("FindAllActive", ctx, testPeriod).Return([]BPJSRateConfig{}, nil)
 
 	components, err := svc.CalculateAll(ctx, 10000000, testPeriod)
-	assert.ErrorContains(t, err, "no BPJS rates found for 2025-12-31")
+	assert.ErrorContains(t, err, "Tarif BPJS per 2025-12-31 belum diatur")
 	assert.ErrorIs(t, err, ErrRatesNotFound)
 	assert.Nil(t, components)
 

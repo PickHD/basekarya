@@ -40,7 +40,7 @@ const formSchema = z.object({
   employer_rate: z.coerce.number().min(0).max(100),
   max_salary_cap: z.coerce.number().min(0).optional().nullable(),
   industry_risk_level: z.string().optional().nullable(),
-  effective_from: z.string().min(1, "Effective date is required"),
+  effective_from: z.string().min(1, "Tanggal mulai berlaku wajib diisi"),
 });
 
 type FormValues = z.infer<typeof formSchema>;

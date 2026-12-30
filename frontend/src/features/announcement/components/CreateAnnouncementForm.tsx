@@ -22,8 +22,8 @@ import "react-quill-new/dist/quill.snow.css";
 import { usePublishAnnouncement } from "@/features/announcement/hooks/useAnnouncement";
 
 const formSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  body: z.string().min(1, "Body is required"),
+  title: z.string().min(1, "Judul wajib diisi"),
+  body: z.string().min(1, "Isi wajib diisi"),
 });
 
 type FormValues = z.infer<typeof formSchema>;

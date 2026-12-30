@@ -12,6 +12,7 @@ import type {
   AssetActionPayload,
 } from "@/features/asset/types";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -41,7 +42,7 @@ export const useCreateAssetCategory = () => {
       toast.success("Kategori aset berhasil dibuat!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal membuat kategori aset");
+      toast.error(getErrorMessage(error, "Gagal membuat kategori aset"));
     },
   });
 };
@@ -59,7 +60,7 @@ export const useUpdateAssetCategory = () => {
       toast.success("Kategori aset berhasil diperbarui!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal memperbarui kategori aset");
+      toast.error(getErrorMessage(error, "Gagal memperbarui kategori aset"));
     },
   });
 };
@@ -77,7 +78,7 @@ export const useDeleteAssetCategory = () => {
       toast.success("Kategori aset berhasil dihapus!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal menghapus kategori aset");
+      toast.error(getErrorMessage(error, "Gagal menghapus kategori aset"));
     },
   });
 };
@@ -119,7 +120,7 @@ export const useCreateAsset = () => {
       toast.success("Aset berhasil dibuat!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal membuat aset");
+      toast.error(getErrorMessage(error, "Gagal membuat aset"));
     },
   });
 };
@@ -138,7 +139,7 @@ export const useUpdateAsset = () => {
       toast.success("Aset berhasil diperbarui!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal memperbarui aset");
+      toast.error(getErrorMessage(error, "Gagal memperbarui aset"));
     },
   });
 };
@@ -156,7 +157,7 @@ export const useDeleteAsset = () => {
       toast.success("Aset berhasil dihapus!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal menghapus aset");
+      toast.error(getErrorMessage(error, "Gagal menghapus aset"));
     },
   });
 };
@@ -199,7 +200,7 @@ export const useCreateAssetAssignment = () => {
       toast.success("Permintaan aset berhasil dikirim!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal mengajukan permintaan aset");
+      toast.error(getErrorMessage(error, "Gagal mengajukan permintaan aset"));
     },
   });
 };
@@ -222,8 +223,7 @@ export const useAssetAssignmentAction = () => {
       toast.success(`Permintaan aset berhasil di-${variables.action.toLowerCase()}`);
     },
     onError: (error: any) => {
-      const errMsg = error.response?.data?.error || "Terjadi kesalahan saat memproses aksi";
-      toast.error(errMsg);
+      toast.error(getErrorMessage(error, "Gagal memproses aksi"));
     },
   });
 };
@@ -243,7 +243,7 @@ export const useReturnAssetAssignment = () => {
       toast.success("Aset berhasil dikembalikan!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal mengembalikan aset");
+      toast.error(getErrorMessage(error, "Gagal mengembalikan aset"));
     },
   });
 };
@@ -266,8 +266,8 @@ export const useExportAssets = () => {
       link.click();
       link.parentNode?.removeChild(link);
     },
-    onError: () => {
-      toast.error("Gagal mengunduh data");
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     },
   });
 };

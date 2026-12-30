@@ -1,6 +1,7 @@
 package department
 
 import (
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"context"
@@ -81,7 +82,7 @@ func (s *service) Create(ctx context.Context, req *CreateDepartmentRequest) (*Lo
 		return nil, err
 	}
 	if exists {
-		return nil, errors.New("department name already exists")
+		return nil, apperror.Conflict("Nama departemen sudah dipakai")
 	}
 
 	dept := &Department{
@@ -101,7 +102,7 @@ func (s *service) Update(ctx context.Context, id uint, req *UpdateDepartmentRequ
 	dept, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("department not found")
+			return nil, apperror.NotFound("Departemen tidak ditemukan")
 		}
 		return nil, err
 	}
@@ -111,7 +112,7 @@ func (s *service) Update(ctx context.Context, id uint, req *UpdateDepartmentRequ
 		return nil, err
 	}
 	if exists {
-		return nil, errors.New("department name already exists")
+		return nil, apperror.Conflict("Nama departemen sudah dipakai")
 	}
 
 	dept.Name = req.Name
@@ -128,7 +129,7 @@ func (s *service) Delete(ctx context.Context, id uint) error {
 	dept, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("department not found")
+			return apperror.NotFound("Departemen tidak ditemukan")
 		}
 		return err
 	}

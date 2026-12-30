@@ -1,8 +1,8 @@
 package payroll
 
 import (
-	"fmt"
 	"context"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"time"
@@ -124,7 +124,7 @@ func (r *repository) UpdateStatus(ctx context.Context, id uint, status constants
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return fmt.Errorf("payroll %d was deleted or is already %s", id, status)
+		return apperror.Conflict("Payroll ini sudah dihapus atau sudah dibayar")
 	}
 	return nil
 }

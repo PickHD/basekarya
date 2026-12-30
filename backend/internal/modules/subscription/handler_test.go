@@ -8,11 +8,13 @@ import (
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/testutil"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_ListPlans(t *testing.T) {
@@ -92,7 +94,7 @@ func TestHandler_RequestUpgrade(t *testing.T) {
 			name: "service error",
 			body: UpgradeRequest{PlanSlug: "pro"},
 			setupMocks: func(svc *mockService) {
-				svc.On("RequestUpgrade", mock.Anything, mock.AnythingOfType("*subscription.UpgradeRequest")).Return(nil, errors.New("already on this plan"))
+				svc.On("RequestUpgrade", mock.Anything, mock.AnythingOfType("*subscription.UpgradeRequest")).Return(nil, apperror.Conflict("Sudah memakai paket ini"))
 			},
 			setupContext: func(at *testutil.APITest) {
 				at.WithAuthContext(&infrastructure.MyClaims{
@@ -100,7 +102,7 @@ func TestHandler_RequestUpgrade(t *testing.T) {
 					CompanyID: 1,
 				})
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusConflict,
 		},
 	}
 
@@ -242,7 +244,7 @@ func TestHandler_ReviewRequest(t *testing.T) {
 			fileName:   "receipt.png",
 			fileData:   []byte("fake-payment-proof"),
 			setupMocks: func(svc *mockService) {
-				svc.On("ReviewRequest", mock.Anything, uint(1), mock.AnythingOfType("*subscription.ReviewRequest"), mock.AnythingOfType("*multipart.FileHeader")).Return(errors.New("request already reviewed"))
+				svc.On("ReviewRequest", mock.Anything, uint(1), mock.AnythingOfType("*subscription.ReviewRequest"), mock.AnythingOfType("*multipart.FileHeader")).Return(errAlreadyReviewed)
 			},
 			setupContext: func(at *testutil.APITest) {
 				at.WithAuthContext(&infrastructure.MyClaims{
@@ -251,7 +253,7 @@ func TestHandler_ReviewRequest(t *testing.T) {
 					IsPlatformAdmin: true,
 				})
 			},
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusConflict,
 		},
 		{
 			name:       "file too large returns error",
@@ -268,7 +270,7 @@ func TestHandler_ReviewRequest(t *testing.T) {
 				})
 			},
 			wantStatus: http.StatusBadRequest,
-			wantMsg:    "File size exceeds 5MB limit",
+			wantMsg:    "Ukuran file maksimal 5MB",
 		},
 		{
 			name:       "missing file for approved returns error",
@@ -283,7 +285,7 @@ func TestHandler_ReviewRequest(t *testing.T) {
 				})
 			},
 			wantStatus: http.StatusBadRequest,
-			wantMsg:    "Proof of payment is required",
+			wantMsg:    "Bukti pembayaran wajib dilampirkan",
 		},
 	}
 
@@ -389,7 +391,7 @@ func TestHandler_GetCompanyDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetCompanyDetail", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				svc.On("GetCompanyDetail", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 		},

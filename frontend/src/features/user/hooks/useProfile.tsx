@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { UserProfile, PasswordPayload } from "@/features/user/types";
 
@@ -26,30 +27,7 @@ export const useUpdateProfile = () => {
       queryClient.invalidateQueries({ queryKey: ["profile"] });
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-
-      let title = "Update Profile Failed";
-      let description = responseData?.message || "Failed to update profile";
-
-      if (responseData?.error) {
-        if (
-          responseData.error.errors &&
-          Array.isArray(responseData.error.errors)
-        ) {
-          title = "Validation Failed";
-          description = responseData.error.errors
-            .map((err: any) => err.message)
-            .join(", ");
-        } else if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
-      toast.error(title, {
-        description: description,
-      });
+      toast.error("Gagal menyimpan profil", { description: getErrorMessage(error, "Gagal menyimpan profil") });
     },
   });
 };
@@ -67,30 +45,7 @@ export const useChangePassword = () => {
       await queryClient.invalidateQueries({ queryKey: ["profile"] });
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-
-      let title = "Change Password Failed";
-      let description = responseData?.message || "Failed to change password";
-
-      if (responseData?.error) {
-        if (
-          responseData.error.errors &&
-          Array.isArray(responseData.error.errors)
-        ) {
-          title = "Validation Failed";
-          description = responseData.error.errors
-            .map((err: any) => err.message)
-            .join(", ");
-        } else if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
-      toast.error(title, {
-        description: description,
-      });
+      toast.error("Gagal mengganti password", { description: getErrorMessage(error, "Gagal mengganti password") });
     },
   });
 };

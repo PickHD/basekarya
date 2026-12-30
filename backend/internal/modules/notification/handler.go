@@ -2,7 +2,6 @@ package notification
 
 import (
 	"basekarya-backend/internal/infrastructure"
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"net/http"
@@ -51,7 +50,6 @@ var upgrader = websocket.Upgrader{
 func (h *Handler) HandleWebSocket(ctx echo.Context) error {
 	userContext, err := utils.GetUserContext(ctx)
 	if err != nil {
-		logger.Errorw("[WS] Failed to get user context", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, "failed to get user context", nil, err, nil)
 	}
 
@@ -77,8 +75,6 @@ func (h *Handler) GetAll(ctx echo.Context) error {
 
 	data, err := h.service.GetList(ctx.Request().Context(), userContext.UserID)
 	if err != nil {
-		logger.Errorw("get notifications failed: ", err)
-
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, "failed to get notifications", nil, err, nil)
 	}
 
@@ -94,9 +90,7 @@ func (h *Handler) MarkAsRead(ctx echo.Context) error {
 	id, _ := strconv.Atoi(ctx.Param("id"))
 	err = h.service.MarkAsRead(ctx.Request().Context(), uint(id), userContext.UserID)
 	if err != nil {
-		logger.Errorw("failed to mark as read notification: ", err)
-
-		return response.NewResponses[any](ctx, http.StatusNotFound, "notification not found", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, "failed to mark notification as read", nil, err, nil)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Mark as read notification successfully", nil, nil, nil)

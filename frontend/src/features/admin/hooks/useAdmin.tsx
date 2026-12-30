@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type {
   Employee,
@@ -89,7 +90,7 @@ export const exportAttendanceExcel = async (
     link.parentNode?.removeChild(link);
     toast.success("Download started!");
   } catch (error) {
-    toast.error("Failed to export excel");
+    toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     console.error(error);
   }
 };
@@ -120,30 +121,7 @@ export const useEmployeeMutations = () => {
       await invalidateEmployees();
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-
-      let title = "Create Employee Failed";
-      let description = responseData?.message || "Failed to create employee";
-
-      if (responseData?.error) {
-        if (
-          responseData.error.errors &&
-          Array.isArray(responseData.error.errors)
-        ) {
-          title = "Validation Failed";
-          description = responseData.error.errors
-            .map((err: any) => err.message)
-            .join(", ");
-        } else if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
-      toast.error(title, {
-        description: description,
-      });
+      toast.error("Gagal menambahkan karyawan", { description: getErrorMessage(error, "Gagal menambahkan karyawan") });
     },
   });
 
@@ -162,30 +140,7 @@ export const useEmployeeMutations = () => {
       await invalidateEmployees();
     },
     onError: (error: any) => {
-      const responseData = error.response?.data;
-
-      let title = "Update Employee Failed";
-      let description = responseData?.message || "Failed to update employee";
-
-      if (responseData?.error) {
-        if (
-          responseData.error.errors &&
-          Array.isArray(responseData.error.errors)
-        ) {
-          title = "Validation Failed";
-          description = responseData.error.errors
-            .map((err: any) => err.message)
-            .join(", ");
-        } else if (responseData.error.message) {
-          description = responseData.error.message;
-        } else if (typeof responseData.error === "string") {
-          description = responseData.error;
-        }
-      }
-
-      toast.error(title, {
-        description: description,
-      });
+      toast.error("Gagal mengubah karyawan", { description: getErrorMessage(error, "Gagal mengubah karyawan") });
     },
   });
 
@@ -198,7 +153,7 @@ export const useEmployeeMutations = () => {
       await invalidateEmployees();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to delete employee");
+      toast.error(getErrorMessage(error, "Gagal menghapus karyawan"));
     },
   });
 
@@ -248,7 +203,7 @@ export const useDepartmentMutations = () => {
       await invalidateDepartments();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to create department");
+      toast.error(getErrorMessage(error, "Gagal membuat departemen"));
     },
   });
 
@@ -261,7 +216,7 @@ export const useDepartmentMutations = () => {
       await invalidateDepartments();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to update department");
+      toast.error(getErrorMessage(error, "Gagal mengubah departemen"));
     },
   });
 
@@ -274,7 +229,7 @@ export const useDepartmentMutations = () => {
       await invalidateDepartments();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to delete department");
+      toast.error(getErrorMessage(error, "Gagal menghapus departemen"));
     },
   });
 

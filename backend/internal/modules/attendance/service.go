@@ -2,6 +2,7 @@ package attendance
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -24,6 +25,9 @@ type Service interface {
 	GetDashboardStats(ctx context.Context) (*DashboardStatResponse, error)
 }
 
+// errNoEmployee means the account has no employee, such as the account of a company admin.
+var errNoEmployee = apperror.NotFound("Akun ini tidak terhubung dengan data karyawan")
+
 type service struct {
 	repo               Repository
 	user               UserProvider
@@ -41,19 +45,22 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 	var resp *AttendanceResponse
 	err := s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		u, err := s.user.FindByID(ctx, userID)
-		if err != nil || u.Employee == nil {
-			return errors.New("employee data not found")
+		if err != nil {
+			return err
+		}
+		if u.Employee == nil {
+			return errNoEmployee
 		}
 
 		employee := u.Employee
 
 		if employee.Shift == nil {
-			return errors.New("employee shift not assigned")
+			return apperror.Unprocessable("Shift Anda belum diatur. Hubungi admin perusahaan.")
 		}
 
 		imgBytes, err := utils.DecodeBase64Image(req.ImageBase64)
 		if err != nil {
-			return errors.New("invalid image")
+			return apperror.BadRequest("Foto tidak valid")
 		}
 		imageReader := bytes.NewReader(imgBytes)
 
@@ -66,7 +73,7 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 
 		shiftStartToday, err := combineDateAndTime(now, employee.Shift.StartTime)
 		if err != nil {
-			return errors.New("invalid shift time configuration")
+			return fmt.Errorf("invalid shift time: %w", err)
 		}
 
 		expectedTime := time.Date(
@@ -86,7 +93,7 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			earliersAllowed := shiftStartToday.Add(-2 * time.Hour)
 			if now.Before(earliersAllowed) {
-				return errors.New("cannot check-in, too early")
+				return apperror.Unprocessable("Belum bisa check-in. Check-in dibuka 2 jam sebelum shift mulai.")
 			}
 
 			// calculate status is LATE or PRESENT
@@ -198,7 +205,7 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 			return nil
 		}
 
-		return errors.New("you have already completed attendance for today")
+		return apperror.Conflict("Absensi Anda hari ini sudah lengkap")
 	})
 
 	if err != nil {
@@ -209,8 +216,11 @@ func (s *service) Clock(ctx context.Context, userID uint, req *ClockRequest) (*A
 
 func (s *service) GetTodayStatus(ctx context.Context, userID uint) (*TodayStatusResponse, error) {
 	user, err := s.user.FindByID(ctx, userID)
-	if err != nil || user.Employee == nil {
-		return nil, errors.New("employee not found")
+	if err != nil {
+		return nil, err
+	}
+	if user.Employee == nil {
+		return nil, errNoEmployee
 	}
 
 	att, err := s.repo.GetTodayAttendance(ctx, user.Employee.ID)
@@ -245,8 +255,11 @@ func (s *service) GetTodayStatus(ctx context.Context, userID uint) (*TodayStatus
 
 func (s *service) GetMyHistory(ctx context.Context, userID uint, month, year, limit int, cursor string) ([]Attendance, *response.Meta, error) {
 	u, err := s.user.FindByID(ctx, userID)
-	if err != nil || u.Employee == nil {
-		return nil, nil, errors.New("employee not found")
+	if err != nil {
+		return nil, nil, err
+	}
+	if u.Employee == nil {
+		return nil, nil, errNoEmployee
 	}
 
 	logs, nextCursor, err := s.repo.GetHistory(ctx, u.Employee.ID, month, year, limit, cursor)

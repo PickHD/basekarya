@@ -2,9 +2,9 @@ package utils
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/labstack/echo/v4"
@@ -16,7 +16,7 @@ func GetUserContext(ctx echo.Context) (*infrastructure.MyClaims, error) {
 	if claims, ok := userContext.(*infrastructure.MyClaims); ok {
 		return claims, nil
 	}
-	return nil, errors.New("failed to get user from context")
+	return nil, apperror.Unauthorized("Sesi Anda tidak valid. Silakan login kembali.")
 }
 
 // OwnRecordsOnly returns the ID of a user who may see only their own records, or 0 when any of

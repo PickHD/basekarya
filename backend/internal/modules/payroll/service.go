@@ -4,12 +4,12 @@ import (
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/modules/bpjs"
 	"basekarya-backend/internal/modules/tax"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -131,7 +131,7 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		if alreadyLeft {
 			last := emp.LastWorkingDate
 			if len(year.payrolls) > 0 && last.Year() == req.Year && !year.settledFrom(int(last.Month())) {
-				warnings = append(warnings, fmt.Sprintf("%s left in %s, but PPh 21 was not settled in that month's payroll",
+				warnings = append(warnings, fmt.Sprintf("%s keluar di %s, tetapi PPh 21 belum dihitung final di payroll bulan itu",
 					emp.FullName, monthName(req.Year, int(last.Month()))))
 			}
 			continue
@@ -142,13 +142,13 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 			continue
 		}
 		if year.settledFrom(req.Month) {
-			warnings = append(warnings, fmt.Sprintf("%s was skipped for %s, because PPh 21 was already settled in a later month",
+			warnings = append(warnings, fmt.Sprintf("%s dilewati untuk %s karena PPh 21 sudah dihitung final di bulan setelahnya",
 				emp.FullName, monthName(req.Year, req.Month)))
 			continue
 		}
 		if year.coveredByOpeningBalance(req.Month) {
-			return nil, fmt.Errorf("%w: the opening balance of %s already covers %s",
-				ErrInvalidTaxData, emp.FullName, monthName(req.Year, req.Month))
+			return nil, ErrInvalidTaxData.With("Saldo awal PPh 21 %s sudah mencakup %s",
+				emp.FullName, monthName(req.Year, req.Month))
 		}
 
 		// the last tax month of the year settles the tax of the whole year
@@ -197,7 +197,7 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		if s.bpjsProv != nil {
 			bpjsComponents, err = s.bpjsProv.CalculateAll(ctx, emp.BaseSalary, rateDate)
 			if err != nil {
-				return nil, fmt.Errorf("failed to calculate BPJS for employee %s: %w", emp.FullName, err)
+				return nil, apperror.Prefix(emp.FullName, fmt.Errorf("failed to calculate BPJS: %w", err))
 			}
 		}
 
@@ -225,13 +225,13 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 				TaxPaid:             paid.taxPaid,
 			})
 			if err != nil {
-				return nil, fmt.Errorf("failed to settle PPh 21 for employee %s: %w", emp.FullName, err)
+				return nil, apperror.Prefix(emp.FullName, fmt.Errorf("failed to settle PPh 21: %w", err))
 			}
 			pph21Amount = result.TaxDue
 		} else if s.taxProv != nil {
 			result, err := s.taxProv.CalculateTER(ctx, taxableGross, emp.MaritalStatus, emp.DependentsCount, rateDate)
 			if err != nil {
-				return nil, fmt.Errorf("failed to calculate PPh 21 for employee %s: %w", emp.FullName, err)
+				return nil, apperror.Prefix(emp.FullName, fmt.Errorf("failed to calculate PPh 21: %w", err))
 			}
 			pph21Amount = result.MonthlyPPh21
 		}
@@ -243,7 +243,7 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		totalDeduction := latePenaltyAmount + loanAmount + taxDeduction + bpjsEmployeeTotal
 		netSalary := totalAllowance - totalDeduction
 		if netSalary < 0 {
-			warnings = append(warnings, fmt.Sprintf("%s has a negative net salary for %s, because the deductions exceed the pay",
+			warnings = append(warnings, fmt.Sprintf("Gaji bersih %s untuk %s minus karena potongan lebih besar dari pendapatan",
 				emp.FullName, monthName(req.Year, req.Month)))
 		}
 
@@ -451,7 +451,7 @@ func (s *service) GetDetail(ctx context.Context, id uint) (*PayrollDetailRespons
 	}
 
 	if payroll.Employee == nil {
-		return nil, errors.New("employee not found")
+		return nil, apperror.NotFound("Data karyawan tidak ditemukan")
 	}
 
 	emp := payroll.Employee
@@ -806,11 +806,11 @@ func (s *service) BlastPayslipEmail(ctx context.Context, id uint) error {
 	}
 
 	if payroll.Status != constants.PayrollStatusPaid {
-		return fmt.Errorf("payroll status must paid")
+		return apperror.Unprocessable("Payroll belum dibayar")
 	}
 
 	if payroll.Employee.Email == "" {
-		return fmt.Errorf("email required, make sure to update first")
+		return apperror.Unprocessable("Karyawan ini belum punya email")
 	}
 
 	periodStr := payroll.PeriodDate.Format(constants.PayrollTimeFormat)

@@ -113,7 +113,7 @@ func TestPlanCacheService_NoPlan(t *testing.T) {
 	hasAccess, err := svc.HasAccess(context.Background(), 1, "payroll")
 	require.Error(t, err)
 	assert.False(t, hasAccess)
-	assert.Contains(t, err.Error(), "not found")
+	assert.EqualError(t, err, "Paket langganan perusahaan Anda tidak ditemukan")
 }
 
 func TestPlanCacheService_Invalidate(t *testing.T) {

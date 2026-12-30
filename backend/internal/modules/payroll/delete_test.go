@@ -2,7 +2,6 @@ package payroll
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -44,8 +43,8 @@ func TestDeleteDraft(t *testing.T) {
 		{"draft", draftPayroll(7, siti, time.November), taxRecords(1, 1, 11), ""},
 		{"the settlement itself", draftPayroll(7, siti, time.December), settledIn(1, 12), ""},
 		{"another employee was settled", draftPayroll(7, siti, time.November), settledIn(2, 12), ""},
-		{"paid", paid, taxRecords(1, 1, 11), "already paid"},
-		{"settled in a later month", draftPayroll(7, siti, time.November), settledIn(1, 12), "later month"},
+		{"paid", paid, taxRecords(1, 1, 11), "sudah dibayar"},
+		{"settled in a later month", draftPayroll(7, siti, time.November), settledIn(1, 12), "bulan setelahnya"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -176,9 +175,9 @@ func TestHandler_DeleteDraft(t *testing.T) {
 		wantMessage string
 	}{
 		{"deleted", nil, http.StatusOK, ""},
-		{"locked", fmt.Errorf("%w: already paid", ErrPayrollLocked), http.StatusUnprocessableEntity, "already paid"},
-		{"missing", gorm.ErrRecordNotFound, http.StatusNotFound, "not found"},
-		{"internal error", errors.New("db error"), http.StatusInternalServerError, "internal server error"},
+		{"locked", ErrPayrollLocked.With("sudah dibayar"), http.StatusUnprocessableEntity, "sudah dibayar"},
+		{"missing", gorm.ErrRecordNotFound, http.StatusNotFound, "Payroll tidak ditemukan"},
+		{"internal error", errors.New("db error"), http.StatusInternalServerError, "Terjadi gangguan di server"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

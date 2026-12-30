@@ -2,6 +2,7 @@ package asset
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -227,16 +228,16 @@ func (s *service) DeleteAsset(ctx context.Context, id uint) error {
 func (s *service) CreateAssignment(ctx context.Context, req *CreateAssetAssignmentRequest) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		if req.UserID == 0 || req.EmployeeID == 0 {
-			return fmt.Errorf("user not found")
+			return apperror.NotFound("Data karyawan tidak ditemukan")
 		}
 
 		asset, err := s.repo.FindAssetByID(ctx, req.AssetID)
 		if err != nil {
-			return fmt.Errorf("asset not found")
+			return apperror.IfMissing(err, "Aset tidak ditemukan")
 		}
 
 		if asset.Status != constants.AssetStatusAvailable {
-			return fmt.Errorf("asset is not available for assignment")
+			return apperror.Conflict("Aset ini sedang tidak tersedia")
 		}
 
 		assignment := &AssetAssignment{
@@ -286,7 +287,7 @@ func (s *service) GetAssignmentDetail(ctx context.Context, id, ownerID uint) (*A
 	}
 
 	if assignment.User.ID == 0 && assignment.Employee.ID == 0 {
-		return nil, fmt.Errorf("data user not found")
+		return nil, apperror.NotFound("Data karyawan tidak ditemukan")
 	}
 
 	rejectionReason := ""
@@ -360,7 +361,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 		}
 
 		if data.Status != constants.AssetAssignmentStatusPending {
-			return fmt.Errorf("cannot process assignment with status %s", data.Status)
+			return apperror.Conflict("Permintaan aset ini sudah diproses")
 		}
 
 		var (
@@ -393,7 +394,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			notificationMessage = "Permintaan aset Anda telah disetujui oleh Admin."
 		case constants.AssetAssignmentActionReject:
 			if req.RejectionReason == "" {
-				return fmt.Errorf("rejection reason is required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 			data.Status = constants.AssetAssignmentStatusRejected
 			data.RejectionReason.String = req.RejectionReason
@@ -408,7 +409,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			notificationTitle = "Permintaan Ditolak"
 			notificationMessage = "Permintaan aset Anda telah ditolak oleh Admin."
 		default:
-			return fmt.Errorf("invalid action: %s", req.Action)
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		go func() {
@@ -434,7 +435,7 @@ func (s *service) ProcessReturn(ctx context.Context, req *ReturnRequest) error {
 		}
 
 		if data.Status != constants.AssetAssignmentStatusActive {
-			return fmt.Errorf("cannot return assignment with status %s", data.Status)
+			return apperror.Conflict("Aset ini tidak sedang dipinjam")
 		}
 
 		data.Status = constants.AssetAssignmentStatusReturned

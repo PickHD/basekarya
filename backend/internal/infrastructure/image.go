@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"fmt"
 	"image"
 	"image/jpeg"
 	"image/png"
@@ -13,6 +12,8 @@ import (
 	"net/http"
 
 	"golang.org/x/image/draw"
+
+	"basekarya-backend/pkg/apperror"
 )
 
 const (
@@ -29,7 +30,7 @@ func compressImage(r io.Reader) (*bytes.Buffer, error) {
 
 	size := src.Bounds().Size()
 	if size.X == 0 || size.Y == 0 {
-		return nil, errors.New("image is empty")
+		return nil, apperror.BadRequest("Gambar kosong")
 	}
 	height := max(1, int(math.Round(float64(uploadedImageWidth)*float64(size.Y)/float64(size.X))))
 	dst := image.NewRGBA(image.Rect(0, 0, uploadedImageWidth, height))
@@ -54,10 +55,17 @@ func decodeImage(r io.Reader) (image.Image, error) {
 
 	switch format := http.DetectContentType(header); format {
 	case "image/jpeg":
-		return jpeg.Decode(buffered)
+		return readImage(jpeg.Decode(buffered))
 	case "image/png":
-		return png.Decode(buffered)
+		return readImage(png.Decode(buffered))
 	default:
-		return nil, fmt.Errorf("unsupported image format: %s", format)
+		return nil, apperror.BadRequest("Format gambar harus JPG atau PNG")
 	}
+}
+
+func readImage(img image.Image, err error) (image.Image, error) {
+	if err != nil {
+		return nil, apperror.BadRequest("Gambar rusak atau tidak bisa dibaca")
+	}
+	return img, nil
 }

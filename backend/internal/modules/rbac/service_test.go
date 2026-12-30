@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_CreateRole(t *testing.T) {
@@ -26,7 +27,7 @@ func TestService_CreateRole(t *testing.T) {
 			name: "success",
 			req:  &CreateRoleRequest{Name: "MANAGER"},
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
-				repo.On("FindRoleByName", mock.Anything, "MANAGER").Return(nil, errors.New("not found"))
+				repo.On("FindRoleByName", mock.Anything, "MANAGER").Return(nil, gorm.ErrRecordNotFound)
 				repo.On("Create", mock.Anything, mock.AnythingOfType("*rbac.Role")).Return(nil)
 				cache.On("Del", mock.Anything, mock.AnythingOfType("string")).Return(nil)
 			},
@@ -39,17 +40,17 @@ func TestService_CreateRole(t *testing.T) {
 				repo.On("FindRoleByName", mock.Anything, "SUPERADMIN").Return(&Role{ID: 1, Name: "SUPERADMIN"}, nil)
 			},
 			wantErr: true,
-			errMsg:  "role already exists",
+			errMsg:  "Nama role sudah dipakai",
 		},
 		{
 			name: "create fails",
 			req:  &CreateRoleRequest{Name: "MANAGER"},
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
-				repo.On("FindRoleByName", mock.Anything, "MANAGER").Return(nil, errors.New("not found"))
+				repo.On("FindRoleByName", mock.Anything, "MANAGER").Return(nil, gorm.ErrRecordNotFound)
 				repo.On("Create", mock.Anything, mock.AnythingOfType("*rbac.Role")).Return(errors.New("db error"))
 			},
 			wantErr: true,
-			errMsg:  "failed to create role",
+			errMsg:  "failed to create role: db error",
 		},
 	}
 
@@ -98,7 +99,7 @@ func TestService_GetRolePermissions(t *testing.T) {
 			roleID: 99,
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
 				cache.On("Get", mock.Anything, mock.AnythingOfType("string")).Return("", redis.Nil)
-				repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},
@@ -160,10 +161,10 @@ func TestService_AssignPermissions(t *testing.T) {
 			roleID: 99,
 			req:    &AssignPermissionsRequest{PermissionIDs: []uint{1}},
 			setupMocks: func(repo *mockRepo, cache *mockCacheProvider) {
-				repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRoleByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "role not found",
+			errMsg:  "Role tidak ditemukan",
 		},
 		{
 			name:   "invalid permission ids",
@@ -176,7 +177,7 @@ func TestService_AssignPermissions(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "one or more permissions are invalid",
+			errMsg:  "Ada hak akses yang tidak valid",
 		},
 	}
 

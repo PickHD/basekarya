@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
 
 	"github.com/labstack/echo/v4"
@@ -37,7 +36,6 @@ func (h *Handler) ListTERBrackets(ctx echo.Context) error {
 
 	data, total, err := h.service.ListTERBrackets(ctx.Request().Context(), filter)
 	if err != nil {
-		logger.Errorw("list TER brackets failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -48,16 +46,15 @@ func (h *Handler) ListTERBrackets(ctx echo.Context) error {
 func (h *Handler) CreateTERBracket(ctx echo.Context) error {
 	var req TERBracketRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err := h.service.CreateTERBracket(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("create TER bracket failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -67,13 +64,12 @@ func (h *Handler) CreateTERBracket(ctx echo.Context) error {
 func (h *Handler) GetTERBracketByID(ctx echo.Context) error {
 	id, err := strconv.ParseUint(ctx.Param("id"), 10, 64)
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	data, err := h.service.GetTERBracketByID(ctx.Request().Context(), uint(id))
 	if err != nil {
-		logger.Errorw("get TER bracket failed: ", err)
-		return response.NewResponses[any](ctx, http.StatusBadRequest, err.Error(), nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
 	return response.NewResponses[any](ctx, http.StatusOK, "Get TER Bracket Success", data, nil, nil)
@@ -82,21 +78,20 @@ func (h *Handler) GetTERBracketByID(ctx echo.Context) error {
 func (h *Handler) UpdateTERBracket(ctx echo.Context) error {
 	id, err := strconv.ParseUint(ctx.Param("id"), 10, 64)
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	var req TERBracketRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.UpdateTERBracket(ctx.Request().Context(), uint(id), &req)
 	if err != nil {
-		logger.Errorw("update TER bracket failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -106,12 +101,11 @@ func (h *Handler) UpdateTERBracket(ctx echo.Context) error {
 func (h *Handler) DeleteTERBracket(ctx echo.Context) error {
 	id, err := strconv.ParseUint(ctx.Param("id"), 10, 64)
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.DeleteTERBracket(ctx.Request().Context(), uint(id))
 	if err != nil {
-		logger.Errorw("delete TER bracket failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -126,7 +120,6 @@ func (h *Handler) ListPTKPConfigs(ctx echo.Context) error {
 
 	data, total, err := h.service.ListPTKPConfigs(ctx.Request().Context(), year)
 	if err != nil {
-		logger.Errorw("list PTKP configs failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -137,16 +130,15 @@ func (h *Handler) ListPTKPConfigs(ctx echo.Context) error {
 func (h *Handler) CreatePTKPConfig(ctx echo.Context) error {
 	var req PTKPConfigRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err := h.service.CreatePTKPConfig(ctx.Request().Context(), &req)
 	if err != nil {
-		logger.Errorw("create PTKP config failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -156,21 +148,20 @@ func (h *Handler) CreatePTKPConfig(ctx echo.Context) error {
 func (h *Handler) UpdatePTKPConfig(ctx echo.Context) error {
 	id, err := strconv.ParseUint(ctx.Param("id"), 10, 64)
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	var req PTKPConfigRequest
 	if err := ctx.Bind(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	if err := ctx.Validate(&req); err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "Invalid Request", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.UpdatePTKPConfig(ctx.Request().Context(), uint(id), &req)
 	if err != nil {
-		logger.Errorw("update PTKP config failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 
@@ -180,12 +171,11 @@ func (h *Handler) UpdatePTKPConfig(ctx echo.Context) error {
 func (h *Handler) DeletePTKPConfig(ctx echo.Context) error {
 	id, err := strconv.ParseUint(ctx.Param("id"), 10, 64)
 	if err != nil {
-		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
+		return response.NewResponses[any](ctx, http.StatusBadRequest, "Permintaan tidak valid", nil, err, nil)
 	}
 
 	err = h.service.DeletePTKPConfig(ctx.Request().Context(), uint(id))
 	if err != nil {
-		logger.Errorw("delete PTKP config failed: ", err)
 		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
 	}
 

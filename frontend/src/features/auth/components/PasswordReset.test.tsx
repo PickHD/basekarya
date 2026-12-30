@@ -78,7 +78,7 @@ describe("password reset", () => {
   });
 
   it("should explain that there were too many requests", async () => {
-    post.mockRejectedValue({ response: { status: 429, data: { message: "too many OTP requests" } } });
+    post.mockRejectedValue({ response: { status: 429, data: { message: "Terlalu banyak permintaan OTP. Coba lagi nanti." } } });
     renderAt("/forgot-password");
 
     submitEmail();

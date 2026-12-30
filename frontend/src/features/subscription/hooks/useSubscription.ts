@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { ReviewPayload, UpgradePayload } from "../types";
 
@@ -18,8 +19,7 @@ export const useRequestUpgrade = () => {
       queryClient.invalidateQueries({ queryKey: ["company-profile"] });
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.message || "Gagal mengirim permintaan upgrade";
-      toast.error("Gagal", { description: msg });
+      toast.error("Gagal", { description: getErrorMessage(error, "Gagal mengirim permintaan upgrade") });
     },
   });
 };
@@ -83,9 +83,7 @@ export const useReviewRequest = () => {
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard-stats"] });
     },
     onError: (error: any) => {
-      const msg =
-        error.response?.data?.message || "Gagal memproses permintaan";
-      toast.error("Gagal", { description: msg });
+      toast.error("Gagal", { description: getErrorMessage(error, "Gagal memproses permintaan") });
     },
   });
 };
@@ -130,8 +128,7 @@ export const useUpdateCompanyStatus = () => {
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard-stats"] });
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.message || "Gagal memperbarui status";
-      toast.error("Gagal", { description: msg });
+      toast.error("Gagal", { description: getErrorMessage(error, "Gagal memperbarui status") });
     },
   });
 };

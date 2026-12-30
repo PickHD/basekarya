@@ -8,6 +8,7 @@ import type {
   PayrollFilter,
 } from "@/features/payroll/types";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { Meta } from "@/types/api";
 
@@ -66,7 +67,7 @@ export const useGeneratePayroll = () => {
     onError: (error: any) => {
       // the dialog asks for confirmation instead
       if (getIncompleteTaxYears(error)) return;
-      toast.error(error.response?.data?.message || "Gagal generate payroll");
+      toast.error(getErrorMessage(error, "Gagal generate payroll"));
     },
   });
 };
@@ -89,7 +90,7 @@ export const downloadPayslip = async (id: number, filename: string) => {
     window.URL.revokeObjectURL(url);
   } catch (error) {
     console.error("Download failed", error);
-    toast.error("Gagal mendownload slip gaji");
+    toast.error(getErrorMessage(error, "Gagal mengunduh slip gaji"));
   }
 };
 
@@ -107,7 +108,7 @@ export const useMarkAsPaid = () => {
       toast.success("Status berhasil diubah menjadi PAID");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal update status");
+      toast.error(getErrorMessage(error, "Gagal mengubah status"));
     },
   });
 };
@@ -124,7 +125,7 @@ export const useDeleteDraftPayroll = () => {
       toast.success("Draft payroll dihapus");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal menghapus draft payroll");
+      toast.error(getErrorMessage(error, "Gagal menghapus draft payroll"));
     },
   });
 };
@@ -149,7 +150,7 @@ export const useDeleteDraftPayrolls = () => {
       }
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal menghapus draft payroll");
+      toast.error(getErrorMessage(error, "Gagal menghapus draft payroll"));
     },
   });
 };
@@ -164,7 +165,7 @@ export const useSendPayslipEmail = () => {
       toast.success("Email sedang dikirim...");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal trigger kirim email");
+      toast.error(getErrorMessage(error, "Gagal mengirim email"));
     },
   });
 };

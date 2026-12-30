@@ -38,7 +38,7 @@ func (s *service) SaveTaxOpeningBalance(ctx context.Context, req *TaxOpeningBala
 		return fmt.Errorf("failed to fetch employees: %w", err)
 	}
 	if !slices.ContainsFunc(employees, func(e user.Employee) bool { return e.ID == req.EmployeeID }) {
-		return fmt.Errorf("%w: employee not found", ErrInvalidTaxData)
+		return ErrInvalidTaxData.With("Karyawan tidak ditemukan atau sudah tidak aktif")
 	}
 
 	year, err := s.findOpenTaxYear(ctx, req.EmployeeID, req.Year)
@@ -47,7 +47,7 @@ func (s *service) SaveTaxOpeningBalance(ctx context.Context, req *TaxOpeningBala
 	}
 	for month := req.FromMonth; month <= req.UntilMonth; month++ {
 		if year.hasPayroll(month) {
-			return fmt.Errorf("%w: %s already has a payroll", ErrInvalidTaxData, monthName(req.Year, month))
+			return ErrInvalidTaxData.With("Payroll %s sudah ada", monthName(req.Year, month))
 		}
 	}
 
@@ -78,7 +78,7 @@ func (s *service) findOpenTaxYear(ctx context.Context, employeeID uint, year int
 		return taxYear{}, err
 	}
 	if years[employeeID].settledFrom(1) {
-		return taxYear{}, fmt.Errorf("%w: PPh 21 of %d is already settled for this employee", ErrInvalidTaxData, year)
+		return taxYear{}, ErrInvalidTaxData.With("PPh 21 tahun %d karyawan ini sudah dihitung final", year)
 	}
 	return years[employeeID], nil
 }

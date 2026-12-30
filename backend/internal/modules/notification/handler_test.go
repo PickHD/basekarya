@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestHandler_GetAll(t *testing.T) {
@@ -99,7 +100,7 @@ func TestHandler_MarkAsRead(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("MarkAsRead", mock.Anything, uint(99), uint(1)).Return(errors.New("not found"))
+				svc.On("MarkAsRead", mock.Anything, uint(99), uint(1)).Return(gorm.ErrRecordNotFound)
 			},
 			setupContext: func(at *testutil.APITest) {
 				at.WithAuthContext(&infrastructure.MyClaims{

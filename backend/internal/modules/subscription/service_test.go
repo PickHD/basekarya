@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func newTestFileHeader(t *testing.T) *multipart.FileHeader {
@@ -111,7 +112,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo) {
 				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(&SubscriptionPlan{ID: 2, Name: "Pro", Slug: "pro", PriceMonthly: 99}, nil)
 				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1, SubscriptionPlanID: nil}, nil)
-				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 				repo.On("CreateRequest", mock.Anything, mock.AnythingOfType("*subscription.SubscriptionRequest")).Return(nil)
 			},
 			wantErr: false,
@@ -126,7 +127,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(&SubscriptionPlan{ID: proPlanID, Name: "Pro", Slug: "pro", PriceMonthly: 99}, nil)
 				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1, SubscriptionPlanID: &basicPlanID}, nil)
 				repo.On("FindPlanByID", mock.Anything, basicPlanID).Return(&SubscriptionPlan{ID: basicPlanID, Name: "Basic", PriceMonthly: 0}, nil)
-				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 				repo.On("CreateRequest", mock.Anything, mock.AnythingOfType("*subscription.SubscriptionRequest")).Return(nil)
 			},
 			wantErr: false,
@@ -139,7 +140,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 			req:        &UpgradeRequest{PlanSlug: "pro"},
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo) {},
 			wantErr:    true,
-			errMsg:     "company not found in context",
+			errMsg:     "Akun ini tidak terhubung dengan perusahaan",
 		},
 		{
 			name: "error plan not found",
@@ -148,10 +149,10 @@ func TestService_RequestUpgrade(t *testing.T) {
 			},
 			req: &UpgradeRequest{PlanSlug: "pro"},
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo) {
-				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(nil, errors.New("not found"))
+				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "plan not found",
+			errMsg:  "Paket langganan tidak ditemukan",
 		},
 		{
 			name: "error company not found",
@@ -161,10 +162,10 @@ func TestService_RequestUpgrade(t *testing.T) {
 			req: &UpgradeRequest{PlanSlug: "pro"},
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo) {
 				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(&SubscriptionPlan{ID: 2, Name: "Pro", PriceMonthly: 99}, nil)
-				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "company not found",
+			errMsg:  "Perusahaan tidak ditemukan",
 		},
 		{
 			name: "error already on this plan",
@@ -177,7 +178,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1, SubscriptionPlanID: &proPlanID, SubscriptionStatus: constants.SubStatusActive}, nil)
 			},
 			wantErr: true,
-			errMsg:  "already on this plan",
+			errMsg:  "Perusahaan Anda sudah memakai paket ini",
 		},
 		{
 			name: "error can only upgrade to higher plan",
@@ -191,7 +192,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 				repo.On("FindPlanByID", mock.Anything, proPlanID).Return(&SubscriptionPlan{ID: proPlanID, Name: "Pro", PriceMonthly: 99}, nil)
 			},
 			wantErr: true,
-			errMsg:  "can only upgrade to a higher plan",
+			errMsg:  "Hanya bisa upgrade ke paket yang lebih tinggi",
 		},
 		{
 			name: "error pending request exists",
@@ -206,7 +207,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(&SubscriptionRequest{ID: 10}, nil)
 			},
 			wantErr: true,
-			errMsg:  "you already have a pending upgrade request",
+			errMsg:  "Masih ada permintaan upgrade yang belum diproses",
 		},
 		{
 			name: "error create request fails",
@@ -217,7 +218,7 @@ func TestService_RequestUpgrade(t *testing.T) {
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo) {
 				repo.On("FindPlanBySlug", mock.Anything, "pro").Return(&SubscriptionPlan{ID: 2, Name: "Pro", PriceMonthly: 99}, nil)
 				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(&company.Company{ID: 1, SubscriptionPlanID: nil}, nil)
-				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				repo.On("FindPendingRequestByCompanyID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 				repo.On("CreateRequest", mock.Anything, mock.AnythingOfType("*subscription.SubscriptionRequest")).Return(errors.New("db error"))
 			},
 			wantErr: true,
@@ -344,7 +345,7 @@ func TestService_ReviewRequest(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "proof of payment is required",
+			errMsg:  "Bukti pembayaran wajib dilampirkan",
 		},
 		{
 			name:      "approve with upload failure returns error",
@@ -386,10 +387,10 @@ func TestService_ReviewRequest(t *testing.T) {
 			},
 			req: &ReviewRequest{Status: constants.SubReqStatusApproved},
 			setupMocks: func(repo *mockRepo, companyRepo *mockCompanyRepo, role *mockRole, user *mockUser, cache *mockCache, storage *mockStorage) {
-				repo.On("FindRequestByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequestByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "request not found",
+			errMsg:  "Permintaan upgrade tidak ditemukan",
 		},
 		{
 			name:      "error request already reviewed",
@@ -404,7 +405,7 @@ func TestService_ReviewRequest(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "request already reviewed",
+			errMsg:  "Permintaan ini sudah diproses",
 		},
 		{
 			name:      "error update request fails",
@@ -436,10 +437,10 @@ func TestService_ReviewRequest(t *testing.T) {
 				}, nil)
 				repo.On("UpdateRequest", mock.Anything, mock.AnythingOfType("*subscription.SubscriptionRequest")).Return(nil)
 				storage.On("UploadFileMultipart", mock.Anything, mock.AnythingOfType("*multipart.FileHeader"), mock.AnythingOfType("string")).Return("http://example.com/proof.jpg", nil)
-				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(nil, errors.New("not found"))
+				companyRepo.On("FindByID", mock.Anything, uint(1)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "company not found",
+			errMsg:  "Perusahaan tidak ditemukan",
 		},
 		{
 			name:      "approve error update company fails",
@@ -565,7 +566,7 @@ func TestService_GetCompanyDetail(t *testing.T) {
 			name: "not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindCompanyDetailByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindCompanyDetailByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
 		},

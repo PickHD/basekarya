@@ -35,15 +35,15 @@ import {
 import { useRoles } from "@/features/role/hooks/useRole";
 
 const formSchema = z.object({
-  full_name: z.string().min(1, "full_name is required").trim(),
+  full_name: z.string().min(1, "Nama lengkap wajib diisi").trim(),
 
-  nik: z.string().min(1, "nik is required"),
+  nik: z.string().min(1, "NIK wajib diisi"),
 
-  department_id: z.string().min(1, "Select Dept."),
+  department_id: z.string().min(1, "Departemen wajib dipilih"),
 
-  shift_id: z.string().min(1, "Select shift."),
+  shift_id: z.string().min(1, "Shift wajib dipilih"),
 
-  role_id: z.string().min(1, "Select Role."),
+  role_id: z.string().min(1, "Role wajib dipilih"),
 
   base_salary: z.preprocess(
     (val) => {
@@ -55,20 +55,20 @@ const formSchema = z.object({
     },
     z
       .number()
-      .min(0, "Base salary cannot be a negative number")
-      .max(1000000000, "Base salary exceed the limit"),
+      .min(0, "Gaji pokok tidak boleh minus")
+      .max(1000000000, "Gaji pokok terlalu besar"),
   ),
   email: z
     .string()
-    .min(5, "Email too short")
+    .min(5, "Email minimal 5 karakter")
     .regex(
       /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-      "Invalid email format",
+      "Format email tidak valid",
     ),
 
-  position: z.string().min(1, "Position is required"),
-  marital_status: z.string().min(1, "marital status is required"),
-  dependents_count: z.string().min(1, "dependents count is required"),
+  position: z.string().min(1, "Jabatan wajib diisi"),
+  marital_status: z.string().min(1, "Status perkawinan wajib dipilih"),
+  dependents_count: z.string().min(1, "Jumlah tanggungan wajib diisi"),
   join_date: z.string(),
   last_working_date: z.string(),
 }).refine(
@@ -76,7 +76,7 @@ const formSchema = z.object({
     !join_date || !last_working_date || last_working_date >= join_date,
   {
     path: ["last_working_date"],
-    message: "Last working date is before the join date",
+    message: "Tanggal terakhir bekerja tidak boleh sebelum tanggal bergabung",
   },
 );
 

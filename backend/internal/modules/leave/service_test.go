@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func newTestLeaveService() (Service, *mockRepo, *mockStorage, *mockNotification, *mockUserProvider, *testutil.MockTransactionManager, *mockExcel) {
@@ -65,7 +66,7 @@ func TestService_Apply(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorage, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr: true,
-			errMsg: "invalid start date format",
+			errMsg: "Format tanggal mulai tidak valid",
 		},
 		{
 			name: "error invalid end date format",
@@ -78,7 +79,7 @@ func TestService_Apply(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorage, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr: true,
-			errMsg: "invalid end date format",
+			errMsg: "Format tanggal selesai tidak valid",
 		},
 		{
 			name: "error end date before start date",
@@ -91,7 +92,7 @@ func TestService_Apply(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, storage *mockStorage, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr: true,
-			errMsg: "end date must be after start date",
+			errMsg: "Tanggal selesai tidak boleh sebelum tanggal mulai",
 		},
 		{
 			name: "error insufficient leave balance",
@@ -106,7 +107,7 @@ func TestService_Apply(t *testing.T) {
 				repo.On("GetBalance", mock.Anything, uint(1), uint(1), 2026).Return(&LeaveBalance{QuotaLeft: 2}, nil)
 			},
 			wantErr: true,
-			errMsg: "insufficient leave balance",
+			errMsg: "Sisa cuti Anda tidak cukup",
 		},
 		{
 			name: "error balance lookup fails",
@@ -233,7 +234,7 @@ func TestService_RequestAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg: "request is not pending",
+			errMsg: "Pengajuan cuti ini sudah diproses",
 		},
 		{
 			name: "error rejection reason required",
@@ -251,7 +252,7 @@ func TestService_RequestAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg: "rejection reason required",
+			errMsg: "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error request not found",
@@ -261,10 +262,10 @@ func TestService_RequestAction(t *testing.T) {
 				Action:     string(constants.LeaveActionApprove),
 			},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindRequestByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequestByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg: "not found",
+			errMsg: "record not found",
 		},
 		{
 			name: "error invalid action",
@@ -281,7 +282,7 @@ func TestService_RequestAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg: "invalid action",
+			errMsg: "Aksi tidak dikenal",
 		},
 	}
 
@@ -338,10 +339,10 @@ func TestService_GetDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindRequestByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequestByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg: "not found",
+			errMsg: "record not found",
 		},
 	}
 

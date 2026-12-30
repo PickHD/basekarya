@@ -23,7 +23,7 @@ import { Loader2 } from "lucide-react";
 import type { LookupItem } from "@/features/admin/types";
 
 const formSchema = z.object({
-  name: z.string().min(1, "Department name is required").max(100, "Max 100 characters"),
+  name: z.string().min(1, "Nama departemen wajib diisi").max(100, "Nama departemen maksimal 100 karakter"),
 });
 
 type FormValues = z.infer<typeof formSchema>;

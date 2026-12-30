@@ -4,11 +4,15 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"basekarya-backend/pkg/apperror"
+
 	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
 )
 
 type testResp struct {
@@ -44,31 +48,75 @@ func TestNewResponses_Success(t *testing.T) {
 	}
 }
 
-func TestNewResponses_ErrorStatus(t *testing.T) {
-	e := echo.New()
-	req := httptest.NewRequest("GET", "/", nil)
+func respond(t *testing.T, status int, message string, err error) (int, baseResponse) {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	ctx := e.NewContext(req, rec)
-
-	err := errors.New("something went wrong")
-	meta := NewMetaOffset(1, 10, 100)
-
-	if apiErr := NewResponses[testResp](ctx, 500, "fail", testResp{}, err, meta); apiErr != nil {
+	ctx := echo.New().NewContext(httptest.NewRequest("GET", "/", nil), rec)
+	if apiErr := NewResponses[any](ctx, status, message, nil, err, NewMetaOffset(1, 10, 100)); apiErr != nil {
 		t.Fatalf("unexpected error: %v", apiErr)
 	}
-
 	var resp baseResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to unmarshal: %v", err)
 	}
-	if resp.Error == nil {
-		t.Error("expected error to be set")
-	}
-	if resp.Error != "internal server error" {
-		t.Errorf("expected 'internal server error', got %v", resp.Error)
-	}
 	if resp.Meta != nil {
 		t.Errorf("expected nil meta for error status, got %v", resp.Meta)
+	}
+	return rec.Code, resp
+}
+
+func TestNewResponses_Errors(t *testing.T) {
+	const hidden = "Terjadi gangguan di server. Coba lagi nanti."
+	internal := errors.New("dial tcp 10.0.0.5:3306: connection refused")
+	tests := map[string]struct {
+		status      int
+		message     string
+		err         error
+		wantStatus  int
+		wantMessage string
+		wantError   any
+	}{
+		"internal error stays hidden":        {500, internal.Error(), internal, 500, hidden, hidden},
+		"error for the user sets the status": {500, "login failed", apperror.Unauthorized("Username atau password salah"), 401, "Username atau password salah", "Username atau password salah"},
+		"wrapped error for the user":         {500, "failed", fmt.Errorf("upload: %w", apperror.BadRequest("Format file salah")), 400, "Format file salah", "Format file salah"},
+		"missing record":                     {500, "failed", gorm.ErrRecordNotFound, 404, "Data tidak ditemukan", "Data tidak ditemukan"},
+		"the handler knows better":           {404, "Payroll tidak ditemukan", gorm.ErrRecordNotFound, 404, "Payroll tidak ditemukan", "record not found"},
+		"message without an error":           {403, "Tidak punya akses", nil, 403, "Tidak punya akses", nil},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			status, resp := respond(t, tt.status, tt.message, tt.err)
+			if status != tt.wantStatus || resp.Message != tt.wantMessage || resp.Error != tt.wantError {
+				t.Errorf("got %d %q %v, want %d %q %v", status, resp.Message, resp.Error, tt.wantStatus, tt.wantMessage, tt.wantError)
+			}
+		})
+	}
+}
+
+func TestHandleHTTPError(t *testing.T) {
+	tests := map[string]struct {
+		err         error
+		wantStatus  int
+		wantMessage string
+	}{
+		"unknown route": {echo.ErrNotFound, 404, "Halaman atau data tidak ditemukan"},
+		"file too big":  {echo.ErrStatusRequestEntityTooLarge, 413, "File terlalu besar"},
+		"no text":       {echo.ErrTeapot, 418, "Permintaan tidak valid"},
+		"panic":         {errors.New("nil pointer"), 500, "Terjadi gangguan di server. Coba lagi nanti."},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			HandleHTTPError(tt.err, echo.New().NewContext(httptest.NewRequest("GET", "/", nil), rec))
+
+			var resp baseResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("failed to unmarshal: %v", err)
+			}
+			if rec.Code != tt.wantStatus || resp.Message != tt.wantMessage {
+				t.Errorf("got %d %q, want %d %q", rec.Code, resp.Message, tt.wantStatus, tt.wantMessage)
+			}
+		})
 	}
 }
 

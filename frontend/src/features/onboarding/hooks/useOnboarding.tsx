@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type {
   CreateWorkflowPayload,
@@ -42,7 +43,7 @@ export const useCreateWorkflow = () => {
       queryClient.invalidateQueries({ queryKey: ["onboarding-workflows"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to create workflow");
+      toast.error(getErrorMessage(error, "Gagal membuat proses onboarding"));
     },
   });
 };
@@ -62,7 +63,7 @@ export const useCompleteTask = () => {
       void id;
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to complete task");
+      toast.error(getErrorMessage(error, "Gagal menyelesaikan tugas"));
     },
   });
 };
@@ -79,7 +80,7 @@ export const useUpdateWorkflowTasks = () => {
       queryClient.invalidateQueries({ queryKey: ["onboarding-workflows"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to update tasks");
+      toast.error(getErrorMessage(error, "Gagal mengubah tugas"));
     },
   });
 };

@@ -21,43 +21,43 @@ import { useUpdateProfile } from "@/features/user/hooks/useProfile";
 const generalSchema = z.object({
   full_name: z
     .string()
-    .min(3, "Fullname minimum at least 3 characters")
-    .max(100, "Fullname too long")
+    .min(3, "Nama lengkap minimal 3 karakter")
+    .max(100, "Nama lengkap maksimal 100 karakter")
     .transform((val) => val.trim()),
 
   phone_number: z
     .string()
-    .min(10, "Phone number invalid")
-    .max(15, "Phone number too long")
-    .regex(/^[0-9]+$/, "Phone number only numbers can be included"),
+    .min(10, "Nomor telepon tidak valid")
+    .max(15, "Nomor telepon maksimal 15 angka")
+    .regex(/^[0-9]+$/, "Nomor telepon hanya boleh berisi angka"),
 
-  bank_name: z.string().min(3, "Bank name minimum at least 3 characters"),
+  bank_name: z.string().min(3, "Nama bank minimal 3 karakter"),
 
   bank_account_number: z
     .string()
-    .min(5, "Bank account number minimum at least 5 characters")
-    .max(20, "Bank account number too long")
-    .regex(/^\d+$/, "Bank account number only numbers"),
+    .min(5, "Nomor rekening minimal 5 karakter")
+    .max(20, "Nomor rekening maksimal 20 karakter")
+    .regex(/^\d+$/, "Nomor rekening hanya boleh berisi angka"),
 
   bank_account_holder: z
     .string()
-    .min(3, "Invalid bank account holder")
+    .min(3, "Nama pemilik rekening minimal 3 karakter")
     .transform((val) => val.toUpperCase().trim()),
 
   npwp: z
     .string()
     .refine((val) => /^\d{15,16}$/.test(val.replace(/[.-]/g, "")), {
-      message: "NPWP at least 15-16 number digit",
+      message: "NPWP harus 15 sampai 16 angka",
     })
     .transform((val) => val.replace(/[.-]/g, "")),
   email: z
     .string()
-    .min(5, "Email too short")
+    .min(5, "Email minimal 5 karakter")
     .regex(
       /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-      "Invalid email format",
+      "Format email tidak valid",
     ),
-  position: z.string().min(3, "Position minimum at least 3 characters"),
+  position: z.string().min(3, "Jabatan minimal 3 karakter"),
 });
 
 interface GeneralFormProps {

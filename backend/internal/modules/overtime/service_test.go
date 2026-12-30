@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func newTestOvertimeService() (Service, *mockRepo, *mockNotification, *mockUserProvider, *testutil.MockTransactionManager, *mockExcel) {
@@ -65,7 +66,7 @@ func TestService_Create(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr:    true,
-			errMsg:     "user not found",
+			errMsg:     "Data karyawan tidak ditemukan",
 		},
 		{
 			name: "error invalid start time",
@@ -79,7 +80,7 @@ func TestService_Create(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr:    true,
-			errMsg:     "invalid start time format",
+			errMsg:     "Format jam mulai tidak valid",
 		},
 		{
 			name: "error invalid end time",
@@ -93,7 +94,7 @@ func TestService_Create(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo, notif *mockNotification, userProv *mockUserProvider) {},
 			wantErr:    true,
-			errMsg:     "invalid end time format",
+			errMsg:     "Format jam selesai tidak valid",
 		},
 		{
 			name: "error repo create fails",
@@ -164,10 +165,10 @@ func TestService_GetDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error user data not found",
@@ -181,7 +182,7 @@ func TestService_GetDetail(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "data user not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 	}
 
@@ -278,7 +279,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "rejection reason is required",
+			errMsg:  "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error invalid action",
@@ -295,7 +296,7 @@ func TestService_ProcessAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid action",
+			errMsg:  "Aksi tidak dikenal",
 		},
 		{
 			name: "error find fails",

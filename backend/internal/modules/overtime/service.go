@@ -2,6 +2,7 @@ package overtime
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/response"
 	"basekarya-backend/pkg/utils"
@@ -36,17 +37,17 @@ func NewService(repo Repository, notification NotificationProvider, user UserPro
 func (s *service) Create(ctx context.Context, req *OvertimeRequest) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		if req.UserID == 0 && req.EmployeeID == 0 {
-			return fmt.Errorf("user not found")
+			return apperror.NotFound("Data karyawan tidak ditemukan")
 		}
 
 		// Calculate duration
 		start, err := time.Parse(constants.ShiftHourFormat, req.StartTime)
 		if err != nil {
-			return fmt.Errorf("invalid start time format %s", constants.ShiftHourFormat)
+			return apperror.BadRequest("Format jam mulai tidak valid")
 		}
 		end, err := time.Parse(constants.ShiftHourFormat, req.EndTime)
 		if err != nil {
-			return fmt.Errorf("invalid end time format %s", constants.ShiftHourFormat)
+			return apperror.BadRequest("Format jam selesai tidak valid")
 		}
 
 		duration := end.Sub(start)
@@ -58,7 +59,7 @@ func (s *service) Create(ctx context.Context, req *OvertimeRequest) error {
 		durationMinutes := int(duration.Minutes())
 
 		if durationMinutes <= 0 {
-			return fmt.Errorf("duration must be greater than 0")
+			return apperror.BadRequest("Jam selesai tidak boleh sama dengan jam mulai")
 		}
 
 		overtime := &Overtime{
@@ -108,7 +109,7 @@ func (s *service) GetDetail(ctx context.Context, id, ownerID uint) (*OvertimeDet
 	}
 
 	if detail.User.ID == 0 && detail.Employee.ID == 0 {
-		return nil, fmt.Errorf("data user not found")
+		return nil, apperror.NotFound("Data karyawan tidak ditemukan")
 	}
 
 	rejectionReason := ""
@@ -170,7 +171,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 		}
 
 		if data.Status != constants.OvertimeStatusPending {
-			return fmt.Errorf("cannot process overtime with status %s", data.Status)
+			return apperror.Conflict("Lembur ini sudah diproses")
 		}
 
 		var (
@@ -190,7 +191,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			data.Status = constants.OvertimeStatusRejected
 
 			if req.RejectionReason == "" {
-				return fmt.Errorf("rejection reason is required")
+				return apperror.BadRequest("Alasan penolakan wajib diisi")
 			}
 
 			data.RejectionReason.String = req.RejectionReason
@@ -200,7 +201,7 @@ func (s *service) ProcessAction(ctx context.Context, req *ActionRequest) error {
 			notificationTitle = "Lembur Ditolak"
 			notificationMessage = "Lembur Anda telah ditolak oleh Admin."
 		default:
-			return fmt.Errorf("invalid action: %s", req.Action)
+			return apperror.BadRequest("Aksi tidak dikenal")
 		}
 
 		err = s.repo.Update(ctx, data)

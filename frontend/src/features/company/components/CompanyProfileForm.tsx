@@ -23,31 +23,31 @@ import type { CompanyProfile } from "@/features/company/types";
 const companySchema = z.object({
   name: z
     .string()
-    .min(3, "Company name must be at least 3 characters")
-    .max(100, "Company name is too long")
+    .min(3, "Nama perusahaan minimal 3 karakter")
+    .max(100, "Nama perusahaan maksimal 100 karakter")
     .trim(),
 
-  email: z.string().email("Invalid email address").min(5, "Email is required"),
+  email: z.string().email("Format email tidak valid").min(5, "Email wajib diisi"),
 
   phone_number: z
     .string()
-    .min(6, "Phone number is too short")
-    .max(20, "Phone number is too long")
-    .regex(/^\d+$/, "Phone number must contain only numbers"),
+    .min(6, "Nomor telepon minimal 6 angka")
+    .max(20, "Nomor telepon maksimal 20 angka")
+    .regex(/^\d+$/, "Nomor telepon hanya boleh berisi angka"),
 
   website: z.string().optional().or(z.literal("")), // Allow empty string
 
   tax_number: z
     .string()
-    .min(10, "Tax number (NPWP) usually has at least 10 digits")
-    .regex(/^\d+$/, "Tax number must contain only numbers")
+    .min(10, "NPWP minimal 10 angka")
+    .regex(/^\d+$/, "NPWP hanya boleh berisi angka")
     .optional()
     .or(z.literal("")),
 
   address: z
     .string()
-    .min(5, "Address is too short")
-    .max(500, "Address is too long"),
+    .min(5, "Alamat minimal 5 karakter")
+    .max(500, "Alamat maksimal 500 karakter"),
 });
 
 type CompanyFormValues = z.infer<typeof companySchema>;

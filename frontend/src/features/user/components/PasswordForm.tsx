@@ -17,12 +17,12 @@ import { useChangePassword } from "@/features/user/hooks/useProfile";
 
 const passwordSchema = z
   .object({
-    old_password: z.string().min(1, "Old password is required"),
-    new_password: z.string().min(6, "Password must be at least 6 characters"),
-    confirm_password: z.string().min(1, "Confirm password is required"),
+    old_password: z.string().min(1, "Password lama wajib diisi"),
+    new_password: z.string().min(6, "Password minimal 6 karakter"),
+    confirm_password: z.string().min(1, "Konfirmasi password wajib diisi"),
   })
   .refine((data) => data.new_password === data.confirm_password, {
-    message: "Password don't match",
+    message: "Konfirmasi password tidak sama",
     path: ["confirm_password"],
   });
 

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_CreateRequisition(t *testing.T) {
@@ -67,7 +68,7 @@ func TestService_CreateRequisition(t *testing.T) {
 			},
 			setupMocks: func(repo *mockRepo) {},
 			wantErr:    true,
-			errMsg:     "invalid target_date format (expected YYYY-MM-DD)",
+			errMsg:     "Format target tanggal tidak valid",
 		},
 		{
 			name: "error repo create fails",
@@ -130,10 +131,10 @@ func TestService_SubmitRequisition(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo, userProv *mockUserProvider, notif *mockNotification) {
-				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "requisition not found",
+			errMsg:  "Permintaan rekrutmen tidak ditemukan",
 		},
 		{
 			name: "error not requester",
@@ -144,7 +145,7 @@ func TestService_SubmitRequisition(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "you are not the requester of this requisition",
+			errMsg:  "Hanya pembuatnya yang bisa mengajukan permintaan rekrutmen ini",
 		},
 		{
 			name: "error not draft status",
@@ -155,7 +156,7 @@ func TestService_SubmitRequisition(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "requisition cannot be submitted from status 'PENDING'",
+			errMsg:  "Permintaan rekrutmen ini sudah diajukan",
 		},
 	}
 
@@ -218,10 +219,10 @@ func TestService_RequisitionAction(t *testing.T) {
 			id:   99,
 			req:  &RequisitionActionRequest{Action: "APPROVE"},
 			setupMocks: func(repo *mockRepo, notif *mockNotification) {
-				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "requisition not found",
+			errMsg:  "Permintaan rekrutmen tidak ditemukan",
 		},
 		{
 			name: "error not pending",
@@ -233,7 +234,7 @@ func TestService_RequisitionAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "requisition is not in PENDING status (current: DRAFT)",
+			errMsg:  "Permintaan rekrutmen ini tidak sedang menunggu persetujuan",
 		},
 		{
 			name: "error rejection reason required",
@@ -245,7 +246,7 @@ func TestService_RequisitionAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "rejection reason is required",
+			errMsg:  "Alasan penolakan wajib diisi",
 		},
 		{
 			name: "error invalid action",
@@ -257,7 +258,7 @@ func TestService_RequisitionAction(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "invalid action: INVALID",
+			errMsg:  "Aksi tidak dikenal",
 		},
 	}
 
@@ -382,10 +383,10 @@ func TestService_GetRequisitionDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "requisition not found",
+			errMsg:  "Permintaan rekrutmen tidak ditemukan",
 		},
 	}
 
@@ -437,10 +438,10 @@ func TestService_CloseRequisition(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "requisition not found",
+			errMsg:  "Permintaan rekrutmen tidak ditemukan",
 		},
 		{
 			name: "error already closed",
@@ -451,7 +452,7 @@ func TestService_CloseRequisition(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "requisition is already closed",
+			errMsg:  "Permintaan rekrutmen ini sudah ditutup",
 		},
 	}
 
@@ -495,10 +496,10 @@ func TestService_DeleteRequisition(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "requisition not found",
+			errMsg:  "Permintaan rekrutmen tidak ditemukan",
 		},
 		{
 			name: "error delete fails",
@@ -560,10 +561,10 @@ func TestService_AddApplicant(t *testing.T) {
 				FullName: "Jane Smith", Email: "jane@example.com",
 			},
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindRequisitionByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "requisition not found",
+			errMsg:  "Permintaan rekrutmen tidak ditemukan",
 		},
 		{
 			name:  "error create fails",
@@ -654,10 +655,10 @@ func TestService_UpdateStage(t *testing.T) {
 			id:   99,
 			req:  &UpdateApplicantStageRequest{Stage: constants.ApplicantStageInterview},
 			setupMocks: func(repo *mockRepo, onboard *mockOnboarding) {
-				repo.On("FindApplicantByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindApplicantByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "applicant not found",
+			errMsg:  "Pelamar tidak ditemukan",
 		},
 		{
 			name: "error update stage fails",
@@ -779,10 +780,10 @@ func TestService_GetApplicantDetail(t *testing.T) {
 			name: "error not found",
 			id:   99,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindApplicantByID", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				repo.On("FindApplicantByID", mock.Anything, uint(99)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "applicant not found",
+			errMsg:  "Pelamar tidak ditemukan",
 		},
 	}
 

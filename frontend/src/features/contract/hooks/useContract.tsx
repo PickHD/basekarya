@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type {
   UpsertContractPayload,
@@ -51,7 +52,7 @@ export const useUpsertContract = () => {
       queryClient.invalidateQueries({ queryKey: ["contracts"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to save contract");
+      toast.error(getErrorMessage(error, "Gagal menyimpan kontrak"));
     },
   });
 };
@@ -69,7 +70,7 @@ export const useDeleteContract = () => {
       queryClient.invalidateQueries({ queryKey: ["contracts"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to delete contract");
+      toast.error(getErrorMessage(error, "Gagal menghapus kontrak"));
     },
   });
 };
@@ -92,8 +93,8 @@ export const useExportContract = () => {
       link.click();
       link.parentNode?.removeChild(link);
     },
-    onError: () => {
-      toast.error("Gagal mengunduh data");
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     },
   });
 };

@@ -2,11 +2,11 @@ package rbac
 
 import (
 	"basekarya-backend/internal/infrastructure"
+	"basekarya-backend/pkg/apperror"
 	"basekarya-backend/pkg/constants"
 	"basekarya-backend/pkg/utils"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -41,7 +41,7 @@ func (s *service) CreateRole(ctx context.Context, req *CreateRoleRequest) error 
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		_, err := s.repo.FindRoleByName(ctx, req.Name)
 		if err == nil {
-			return errors.New("role already exists")
+			return apperror.Conflict("Nama role sudah dipakai")
 		}
 
 		companyID := utils.GetCompanyIDFromCtx(ctx)
@@ -51,13 +51,13 @@ func (s *service) CreateRole(ctx context.Context, req *CreateRoleRequest) error 
 			Name:      req.Name,
 		})
 		if err != nil {
-			return errors.New("failed to create role")
+			return fmt.Errorf("failed to create role: %w", err)
 		}
 
 		// Tenant 0 is the unfiltered list served to platform admins.
 		for _, tenantID := range []uint{companyID, 0} {
 			if err := s.cache.Del(ctx, fmt.Sprintf(constants.ROLE_CACHE_KEY, tenantID)); err != nil {
-				return errors.New("failed to delete role cache")
+				return fmt.Errorf("failed to delete role cache: %w", err)
 			}
 		}
 
@@ -81,7 +81,7 @@ func (s *service) GetRolePermissions(ctx context.Context, roleID uint) (*RolePer
 	if err == redis.Nil {
 		role, err := s.repo.FindRoleByID(ctx, roleID)
 		if err != nil {
-			return nil, errors.New("role not found")
+			return nil, apperror.IfMissing(err, "Role tidak ditemukan")
 		}
 
 		permissions := role.Permissions
@@ -125,7 +125,7 @@ func (s *service) AssignPermissions(ctx context.Context, roleID uint, req *Assig
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
 		role, err := s.repo.FindRoleByID(ctx, roleID)
 		if err != nil {
-			return errors.New("role not found")
+			return apperror.IfMissing(err, "Role tidak ditemukan")
 		}
 
 		permissions, err := s.repo.FindPermissionsByIDs(ctx, req.PermissionIDs)
@@ -134,7 +134,7 @@ func (s *service) AssignPermissions(ctx context.Context, roleID uint, req *Assig
 		}
 
 		if len(permissions) != len(req.PermissionIDs) {
-			return errors.New("one or more permissions are invalid")
+			return apperror.BadRequest("Ada hak akses yang tidak valid")
 		}
 
 		err = s.repo.ReplacingRolePermissions(ctx, roleID, req.PermissionIDs, utils.GetCompanyIDFromCtx(ctx))

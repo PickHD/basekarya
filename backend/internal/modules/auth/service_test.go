@@ -4,6 +4,7 @@ import (
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/rbac"
 	"basekarya-backend/internal/modules/user"
+	"basekarya-backend/pkg/apperror"
 	"context"
 	"errors"
 	"testing"
@@ -35,13 +36,26 @@ func TestLogin_UserNotFound(t *testing.T) {
 	svc, userProv, _, _, _, _, _, _, _ := newTestAuthService()
 	ctx := context.Background()
 
-	userProv.On("FindByUsername", ctx, "unknown").Return(nil, errors.New("not found"))
+	userProv.On("FindByUsername", ctx, "unknown").Return(nil, gorm.ErrRecordNotFound)
 
 	resp, err := svc.Login(ctx, "unknown", "any")
 
 	assert.Error(t, err)
 	assert.Nil(t, resp)
-	assert.Equal(t, "invalid credentials", err.Error())
+	assert.Equal(t, "Username atau password salah", err.Error())
+}
+
+func TestLogin_DatabaseFailureIsNotAWrongPassword(t *testing.T) {
+	svc, userProv, _, _, _, _, _, _, _ := newTestAuthService()
+	ctx := context.Background()
+
+	dbErr := errors.New("connection refused")
+	userProv.On("FindByUsername", ctx, "admin").Return(nil, dbErr)
+
+	_, err := svc.Login(ctx, "admin", "pass123")
+
+	require.ErrorIs(t, err, dbErr)
+	assert.Nil(t, apperror.From(err))
 }
 
 func TestLogin_WrongPassword(t *testing.T) {
@@ -57,7 +71,7 @@ func TestLogin_WrongPassword(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.Nil(t, resp)
-	assert.Equal(t, "invalid credentials", err.Error())
+	assert.Equal(t, "Username atau password salah", err.Error())
 }
 
 func TestLogin_InactiveAccount(t *testing.T) {
@@ -68,7 +82,7 @@ func TestLogin_InactiveAccount(t *testing.T) {
 		wantErr       string
 	}{
 		{"right password", true, ErrAccountInactive.Error()},
-		{"wrong password does not reveal it", false, "invalid credentials"},
+		{"wrong password does not reveal it", false, "Username atau password salah"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -121,8 +135,8 @@ func TestRegisterCompany_EmailCheck(t *testing.T) {
 		err     error
 		wantErr string
 	}{
-		"registered":   {&user.User{ID: 1}, nil, "email already registered"},
-		"lookup fails": {nil, errors.New("db down"), "failed to check email"},
+		"registered":   {&user.User{ID: 1}, nil, "Email sudah terdaftar"},
+		"lookup fails": {nil, errors.New("db down"), "failed to check email: db down"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

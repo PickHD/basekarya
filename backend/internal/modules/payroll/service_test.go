@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestService_GenerateAll(t *testing.T) {
@@ -353,10 +354,10 @@ func TestService_GetDetail(t *testing.T) {
 			name: "error not found",
 			id:   999,
 			setupMocks: func(repo *mockRepo) {
-				repo.On("FindByID", mock.Anything, uint(999)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(999)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error employee nil",
@@ -368,7 +369,7 @@ func TestService_GetDetail(t *testing.T) {
 				}, nil)
 			},
 			wantErr: true,
-			errMsg:  "employee not found",
+			errMsg:  "Data karyawan tidak ditemukan",
 		},
 	}
 
@@ -493,10 +494,10 @@ func TestService_MarkAsPaid(t *testing.T) {
 			name: "error find by id",
 			id:   999,
 			setupMocks: func(repo *mockRepo, loanP *mockLoanProvider, overtimeP *mockOvertimeProvider, notif *mockNotificationProvider) {
-				repo.On("FindByID", mock.Anything, uint(999)).Return(nil, errors.New("not found"))
+				repo.On("FindByID", mock.Anything, uint(999)).Return(nil, gorm.ErrRecordNotFound)
 			},
 			wantErr: true,
-			errMsg:  "not found",
+			errMsg:  "record not found",
 		},
 		{
 			name: "error update status",
