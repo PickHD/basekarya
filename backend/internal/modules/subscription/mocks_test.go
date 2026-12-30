@@ -141,6 +141,11 @@ func (m *mockCompanyRepo) FindPlanByCompanyID(ctx context.Context, companyID uin
 	return args.String(0), args.Get(1).(int), args.String(2), args.Error(3)
 }
 
+func (m *mockCompanyRepo) FindMaxEmployeesByPlanSlug(ctx context.Context, slug string) (int, error) {
+	args := m.Called(ctx, slug)
+	return args.Int(0), args.Error(1)
+}
+
 func (m *mockCompanyRepo) FindModulesByCompanyID(ctx context.Context, companyID uint) ([]string, error) {
 	args := m.Called(ctx, companyID)
 	if args.Get(0) == nil {

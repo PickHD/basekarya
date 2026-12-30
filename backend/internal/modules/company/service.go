@@ -30,14 +30,19 @@ func NewService(repo Repository, cache CacheProvider, storage StorageProvider) S
 func (s *service) buildProfileResponse(ctx context.Context, data *Company) (*CompanyProfileResponse, error) {
 	planName, maxEmployees, planModules, _ := s.repo.FindPlanByCompanyID(ctx, data.ID)
 
-	// Report the modules the tenant can actually use, matching
-	// subscription.PlanCacheService.HasAccess.
+	// Report the modules and employee limit that actually apply, matching
+	// HasAccess and CheckEmployeeLimit in subscription.PlanCacheService.
 	if data.SubscriptionStatus != constants.SubStatusActive {
 		freeModules, err := json.Marshal(map[string][]string{"modules": constants.PlanModules["free"]})
 		if err != nil {
 			return nil, err
 		}
 		planModules = string(freeModules)
+
+		maxEmployees, err = s.repo.FindMaxEmployeesByPlanSlug(ctx, "free")
+		if err != nil {
+			return nil, fmt.Errorf("failed to get free plan limit: %w", err)
+		}
 	}
 
 	var expiresAt string
