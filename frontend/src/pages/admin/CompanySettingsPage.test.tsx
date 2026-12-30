@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { addDays, format } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CompanySettingsPage from "./CompanySettingsPage";
 
@@ -7,6 +8,7 @@ const { company, requestUpgrade } = vi.hoisted(() => ({
     name: "Test Co",
     subscription_plan_name: "Basic",
     subscription_status: "ACTIVE",
+    subscription_expires_at: undefined as string | undefined,
     max_employees: 50,
     plan_modules: "",
   },
@@ -33,13 +35,36 @@ vi.mock("@/features/subscription/hooks/useSubscription", () => ({
 }));
 
 describe("CompanySettingsPage current plan button", () => {
-  beforeEach(() => requestUpgrade.mockClear());
+  const expiresIn = (days: number) => format(addDays(new Date(), days), "yyyy-MM-dd");
+
+  beforeEach(() => {
+    requestUpgrade.mockClear();
+    company.subscription_expires_at = undefined;
+  });
 
   it("is disabled while the subscription is active", () => {
     company.subscription_status = "ACTIVE";
     render(<CompanySettingsPage />);
 
     expect(screen.getByRole("button", { name: "Paket Saat Ini" })).toBeDisabled();
+  });
+
+  it("stays disabled when more than 7 days are left", () => {
+    company.subscription_status = "ACTIVE";
+    company.subscription_expires_at = expiresIn(8);
+    render(<CompanySettingsPage />);
+
+    expect(screen.getByRole("button", { name: "Paket Saat Ini" })).toBeDisabled();
+  });
+
+  it("offers renewal while active from 7 days before expiry", () => {
+    company.subscription_status = "ACTIVE";
+    company.subscription_expires_at = expiresIn(7);
+    render(<CompanySettingsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Perpanjang Paket" }));
+
+    expect(requestUpgrade).toHaveBeenCalledWith({ plan_slug: "basic" });
   });
 
   it.each([

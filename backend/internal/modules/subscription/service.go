@@ -13,6 +13,12 @@ import (
 	"time"
 )
 
+const (
+	subscriptionPeriod = 30 * 24 * time.Hour
+	// renewalWindowDays must match RENEWAL_WINDOW_DAYS in the frontend.
+	renewalWindowDays = 7
+)
+
 type Service interface {
 	ListPlans(ctx context.Context) ([]PlanResponse, error)
 	RequestUpgrade(ctx context.Context, req *UpgradeRequest) (*UpgradeResponse, error)
@@ -82,9 +88,10 @@ func (s *service) RequestUpgrade(ctx context.Context, req *UpgradeRequest) (*Upg
 	}
 
 	// Requesting the current plan is how a tenant makes its first payment or
-	// renews, so it is only rejected while the subscription is active.
+	// renews, so it is only rejected while an active subscription is not yet
+	// close to its expiry.
 	samePlan := comp.SubscriptionPlanID != nil && *comp.SubscriptionPlanID == targetPlan.ID
-	if samePlan && comp.SubscriptionStatus == constants.SubStatusActive {
+	if samePlan && comp.SubscriptionStatus == constants.SubStatusActive && !renewalOpen(comp.SubscriptionExpiresAt, time.Now()) {
 		return nil, errors.New("already on this plan")
 	}
 
@@ -236,7 +243,13 @@ func (s *service) preparePlanApproval(ctx context.Context, subReq *SubscriptionR
 func (s *service) applyPlanApproval(ctx context.Context, subReq *SubscriptionRequest, approval *planApproval) error {
 	comp := approval.company
 	planChanged := comp.SubscriptionPlanID == nil || *comp.SubscriptionPlanID != subReq.RequestedPlanID
-	expiresAt := time.Now().Add(30 * 24 * time.Hour)
+
+	// A renewal keeps the days that are already paid for.
+	periodStart := time.Now()
+	if !planChanged && comp.SubscriptionExpiresAt != nil && comp.SubscriptionExpiresAt.After(periodStart) {
+		periodStart = *comp.SubscriptionExpiresAt
+	}
+	expiresAt := periodStart.Add(subscriptionPeriod)
 
 	comp.SubscriptionPlanID = &subReq.RequestedPlanID
 	comp.SubscriptionStatus = constants.SubStatusActive
@@ -303,6 +316,17 @@ func (s *service) RefreshCompanyCache(ctx context.Context, companyID uint) error
 	s.cache.Del(ctx, fmt.Sprintf(constants.SUBSCRIPTION_FEATURES_CACHE_KEY, companyID))
 	s.cache.Del(ctx, fmt.Sprintf(constants.COMPANY_PROFILE_CACHE_KEY, companyID))
 	return nil
+}
+
+// renewalOpen reports whether the current plan may be renewed. It compares
+// calendar days, because the tenant only sees the expiry date and not the time.
+func renewalOpen(expiresAt *time.Time, now time.Time) bool {
+	if expiresAt == nil {
+		return false
+	}
+	year, month, day := expiresAt.Date()
+	opensAt := time.Date(year, month, day-renewalWindowDays, 0, 0, 0, 0, expiresAt.Location())
+	return !now.Before(opensAt)
 }
 
 func buildAllowedGroups(planSlug string) []string {
