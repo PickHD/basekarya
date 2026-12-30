@@ -5,6 +5,7 @@ import (
 	"basekarya-backend/pkg/constants"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
@@ -16,6 +17,20 @@ func GetUserContext(ctx echo.Context) (*infrastructure.MyClaims, error) {
 		return claims, nil
 	}
 	return nil, errors.New("failed to get user from context")
+}
+
+// OwnRecordsOnly returns the ID of a user who may see only their own records, or 0 when any of
+// the permissions lets them see the records of everyone in the company.
+func OwnRecordsOnly(claims *infrastructure.MyClaims, permissions ...string) uint {
+	if claims.IsPlatformAdmin {
+		return 0
+	}
+	for _, permission := range permissions {
+		if slices.Contains(claims.Permissions, permission) {
+			return 0
+		}
+	}
+	return claims.UserID
 }
 
 func GetDBFromContext(ctx context.Context, defaultDB *gorm.DB) *gorm.DB {

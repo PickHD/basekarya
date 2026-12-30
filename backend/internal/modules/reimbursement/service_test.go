@@ -211,7 +211,7 @@ func TestService_GetReimburseDetail(t *testing.T) {
 			svc, repo, _, _, _, _, _ := newTestReimbursementService()
 			tt.setupMocks(repo)
 
-			resp, err := svc.GetReimburseDetail(ctx, tt.id)
+			resp, err := svc.GetReimburseDetail(ctx, tt.id, 0)
 
 			if tt.wantErr {
 				require.Error(t, err)

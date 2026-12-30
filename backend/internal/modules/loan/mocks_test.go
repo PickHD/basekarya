@@ -98,8 +98,8 @@ func (m *mockService) Create(ctx context.Context, req *LoanRequest) error {
 	return m.Called(ctx, req).Error(0)
 }
 
-func (m *mockService) GetLoanDetail(ctx context.Context, id uint) (*LoanDetailResponse, error) {
-	args := m.Called(ctx, id)
+func (m *mockService) GetLoanDetail(ctx context.Context, id, ownerID uint) (*LoanDetailResponse, error) {
+	args := m.Called(ctx, id, ownerID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

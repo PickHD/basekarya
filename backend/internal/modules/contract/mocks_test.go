@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"basekarya-backend/internal/modules/user"
 	"context"
 	"io"
 
@@ -65,6 +66,11 @@ type mockUserProvider struct{ mock.Mock }
 func (m *mockUserProvider) FindApprovalUsers(ctx context.Context, permissionApprovalName string) ([]uint, error) {
 	args := m.Called(ctx, permissionApprovalName)
 	return args.Get(0).([]uint), args.Error(1)
+}
+
+func (m *mockUserProvider) FindEmployeeByID(ctx context.Context, id uint) (*user.Employee, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(*user.Employee), args.Error(1)
 }
 
 type mockStorageProvider struct{ mock.Mock }

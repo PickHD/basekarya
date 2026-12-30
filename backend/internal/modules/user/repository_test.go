@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"testing"
 
 	"basekarya-backend/internal/modules/department"
@@ -368,6 +369,23 @@ func TestRepo_FindRoleByID(t *testing.T) {
 				assert.Equal(t, "EMPLOYEE", role.Name)
 			}
 		})
+	}
+}
+
+func TestRepo_IsUserActive(t *testing.T) {
+	tdb := setupUserTestDB(t)
+	repo := NewRepository(tdb.DB)
+	require.NoError(t, tdb.DB.Create(&[]User{
+		{ID: 71, Username: "active", CompanyID: 1, RoleID: 1, IsActive: true},
+		{ID: 72, Username: "inactive", CompanyID: 1, RoleID: 1, IsActive: true},
+	}).Error)
+	require.NoError(t, tdb.DB.Model(&User{}).Where("id = ?", 72).Update("is_active", false).Error)
+
+	for id, want := range map[uint]bool{71: true, 72: false, 73: false} {
+		active, err := repo.IsUserActive(context.Background(), id)
+
+		require.NoError(t, err)
+		assert.Equal(t, want, active, "user %d", id)
 	}
 }
 

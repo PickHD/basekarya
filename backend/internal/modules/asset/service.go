@@ -7,6 +7,8 @@ import (
 	"basekarya-backend/pkg/utils"
 	"context"
 	"fmt"
+
+	"gorm.io/gorm"
 )
 
 type Service interface {
@@ -23,7 +25,8 @@ type Service interface {
 	DeleteAsset(ctx context.Context, id uint) error
 
 	CreateAssignment(ctx context.Context, req *CreateAssetAssignmentRequest) error
-	GetAssignmentDetail(ctx context.Context, id uint) (*AssetAssignmentDetailResponse, error)
+	// GetAssignmentDetail finds only records of ownerID, unless it is 0.
+	GetAssignmentDetail(ctx context.Context, id, ownerID uint) (*AssetAssignmentDetailResponse, error)
 	GetAssignments(ctx context.Context, filter AssetAssignmentFilter) ([]AssetAssignmentListResponse, *response.Meta, error)
 	ProcessAction(ctx context.Context, req *ActionRequest) error
 	ProcessReturn(ctx context.Context, req *ReturnRequest) error
@@ -273,10 +276,13 @@ func (s *service) CreateAssignment(ctx context.Context, req *CreateAssetAssignme
 	})
 }
 
-func (s *service) GetAssignmentDetail(ctx context.Context, id uint) (*AssetAssignmentDetailResponse, error) {
+func (s *service) GetAssignmentDetail(ctx context.Context, id, ownerID uint) (*AssetAssignmentDetailResponse, error) {
 	assignment, err := s.repo.FindAssignmentByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID != 0 && assignment.UserID != ownerID {
+		return nil, gorm.ErrRecordNotFound
 	}
 
 	if assignment.User.ID == 0 && assignment.Employee.ID == 0 {

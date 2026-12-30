@@ -194,7 +194,7 @@ func TestHandler_GetDetail(t *testing.T) {
 			name:       "success",
 			pathParams: map[string]string{"id": "1"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetDetail", mock.Anything, uint(1)).Return(&OvertimeDetailResponse{ID: 1}, nil)
+				svc.On("GetDetail", mock.Anything, uint(1), uint(0)).Return(&OvertimeDetailResponse{ID: 1}, nil)
 			},
 			wantStatus: http.StatusOK,
 		},
@@ -202,7 +202,7 @@ func TestHandler_GetDetail(t *testing.T) {
 			name:       "not found",
 			pathParams: map[string]string{"id": "99"},
 			setupMocks: func(svc *mockService) {
-				svc.On("GetDetail", mock.Anything, uint(99)).Return(nil, errors.New("not found"))
+				svc.On("GetDetail", mock.Anything, uint(99), uint(0)).Return(nil, errors.New("not found"))
 			},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -223,6 +223,7 @@ func TestHandler_GetDetail(t *testing.T) {
 			at := testutil.NewAPITest(t, http.MethodGet, "/api/overtime/:id", nil)
 			at.WithPathParams(tt.pathParams)
 
+			at.WithAuthContext(&infrastructure.MyClaims{UserID: 5, Permissions: []string{constants.VIEW_OVERTIME}})
 			rec, err := at.Execute(handler.GetDetail)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, rec.Code)

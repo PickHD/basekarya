@@ -350,7 +350,7 @@ func TestService_GetDetail(t *testing.T) {
 			svc, repo, _, _, _, _, _ := newTestLeaveService()
 			tt.setupMocks(repo)
 
-			resp, err := svc.GetDetail(ctx, tt.id)
+			resp, err := svc.GetDetail(ctx, tt.id, 0)
 
 			if tt.wantErr {
 				require.Error(t, err)

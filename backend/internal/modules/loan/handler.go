@@ -90,7 +90,13 @@ func (h *Handler) GetDetail(ctx echo.Context) error {
 		return response.NewResponses[any](ctx, http.StatusBadRequest, "invalid id", nil, err, nil)
 	}
 
-	data, err := h.service.GetLoanDetail(ctx.Request().Context(), uint(id))
+	userContext, err := utils.GetUserContext(ctx)
+	if err != nil {
+		return response.NewResponses[any](ctx, http.StatusInternalServerError, err.Error(), nil, err, nil)
+	}
+
+	ownerID := utils.OwnRecordsOnly(userContext, constants.VIEW_LOAN, constants.APPROVAL_LOAN)
+	data, err := h.service.GetLoanDetail(ctx.Request().Context(), uint(id), ownerID)
 	if err != nil {
 		logger.Errorw("get loan detail failed: ", err)
 

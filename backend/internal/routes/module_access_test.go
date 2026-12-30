@@ -24,6 +24,10 @@ func (d *deniedModules) HasAccess(_ context.Context, _ uint, module string) (boo
 
 func (d *deniedModules) CheckEmployeeLimit(context.Context) (bool, error) { return true, nil }
 
+type activeAccounts struct{}
+
+func (activeAccounts) IsUserActive(context.Context, uint) (bool, error) { return true, nil }
+
 func TestPaidModuleRoutesRequireSubscription(t *testing.T) {
 	jwt := testutil.NewTestJWT()
 
@@ -49,7 +53,7 @@ func TestPaidModuleRoutesRequireSubscription(t *testing.T) {
 		t.Run(tt.module, func(t *testing.T) {
 			access := &deniedModules{}
 			router := newRouter(&bootstrap.Container{
-				AuthMiddleware:         middleware.NewAuthMiddleware(jwt),
+				AuthMiddleware:         middleware.NewAuthMiddleware(jwt, activeAccounts{}),
 				RateLimiterMiddleware:  middleware.NewRateLimiterMiddleware(),
 				SubscriptionMiddleware: middleware.NewSubscriptionMiddleware(access),
 			})

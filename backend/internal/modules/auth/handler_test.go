@@ -46,6 +46,14 @@ func TestHandler_Login(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 		},
 		{
+			name: "inactive account",
+			body: LoginRequest{Username: "siti", Password: "pass123"},
+			setupMocks: func(svc *mockService) {
+				svc.On("Login", mock.Anything, "siti", "pass123").Return(nil, ErrAccountInactive)
+			},
+			wantStatus: http.StatusForbidden,
+		},
+		{
 			name:       "missing fields",
 			body:       LoginRequest{},
 			setupMocks: func(svc *mockService) {},

@@ -19,6 +19,7 @@ type Repository interface {
 	CreateUser(ctx context.Context, user *User) error
 	CreateEmployee(ctx context.Context, emp *Employee) error
 	DeleteUser(ctx context.Context, id uint) error
+	IsUserActive(ctx context.Context, userID uint) (bool, error)
 	FindEmployeeByID(ctx context.Context, id uint) (*Employee, error)
 	FindEmployeeByEmail(ctx context.Context, email string) (*Employee, error)
 	UpdatePasswordByEmail(ctx context.Context, email string, password string) error
@@ -117,6 +118,15 @@ func (r *repository) CreateEmployee(ctx context.Context, emp *Employee) error {
 func (r *repository) DeleteUser(ctx context.Context, id uint) error {
 	db := utils.TenantScope(ctx, utils.GetDBFromContext(ctx, r.db))
 	return db.Delete(&User{}, id).Error
+}
+
+// IsUserActive is false for accounts that do not exist.
+func (r *repository) IsUserActive(ctx context.Context, userID uint) (bool, error) {
+	var count int64
+	err := utils.GetDBFromContext(ctx, r.db).WithContext(ctx).Model(&User{}).
+		Where("id = ? AND is_active = ?", userID, true).
+		Count(&count).Error
+	return count > 0, err
 }
 
 func (r *repository) FindEmployeeByID(ctx context.Context, id uint) (*Employee, error) {

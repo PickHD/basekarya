@@ -13,13 +13,20 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-type AuthMiddleware struct {
-	jwtProvider *infrastructure.JwtProvider
+// AccountProvider reports whether an account still exists and may be used.
+type AccountProvider interface {
+	IsUserActive(ctx context.Context, userID uint) (bool, error)
 }
 
-func NewAuthMiddleware(jwtProvider *infrastructure.JwtProvider) *AuthMiddleware {
+type AuthMiddleware struct {
+	jwtProvider *infrastructure.JwtProvider
+	accounts    AccountProvider
+}
+
+func NewAuthMiddleware(jwtProvider *infrastructure.JwtProvider, accounts AccountProvider) *AuthMiddleware {
 	return &AuthMiddleware{
 		jwtProvider: jwtProvider,
+		accounts:    accounts,
 	}
 }
 
@@ -46,6 +53,15 @@ func (m *AuthMiddleware) VerifyToken(next echo.HandlerFunc) echo.HandlerFunc {
 		claims, err := m.jwtProvider.ValidateToken(tokenString)
 		if err != nil {
 			return response.NewResponses[any](ctx, http.StatusUnauthorized, "invalid or expired token", nil, err, nil)
+		}
+
+		// A token outlives the account: it stays valid after the account is deactivated or deleted.
+		active, err := m.accounts.IsUserActive(ctx.Request().Context(), claims.UserID)
+		if err != nil {
+			return response.NewResponses[any](ctx, http.StatusInternalServerError, "failed to verify account", nil, err, nil)
+		}
+		if !active {
+			return response.NewResponses[any](ctx, http.StatusUnauthorized, "account is no longer active", nil, nil, nil)
 		}
 
 		ctx.Set("user", claims)

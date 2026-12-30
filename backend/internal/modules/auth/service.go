@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// ErrAccountInactive means the credentials are right, but the account may not be used.
+var ErrAccountInactive = errors.New("account is inactive, please contact your administrator")
+
 type Service interface {
 	Login(ctx context.Context, username, password string) (*LoginResponse, error)
 	RegisterCompany(ctx context.Context, req *RegisterCompanyRequest) (*RegisterCompanyResponse, error)
@@ -52,6 +55,10 @@ func (s *service) Login(ctx context.Context, username, password string) (*LoginR
 
 	if !s.hasher.CheckPasswordHash(password, foundUser.PasswordHash) {
 		return nil, errors.New("invalid credentials")
+	}
+
+	if !foundUser.IsActive {
+		return nil, ErrAccountInactive
 	}
 
 	var employeeID *uint

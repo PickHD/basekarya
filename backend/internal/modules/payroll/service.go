@@ -16,13 +16,15 @@ import (
 	"time"
 
 	"github.com/signintech/gopdf"
+	"gorm.io/gorm"
 )
 
 type Service interface {
 	GenerateAll(ctx context.Context, req *GenerateRequest) (*GenerateResponse, error)
 	GetList(ctx context.Context, filter *PayrollFilter) ([]PayrollListResponse, *response.Meta, error)
 	GetDetail(ctx context.Context, id uint) (*PayrollDetailResponse, error)
-	GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf, *Payroll, error)
+	// GeneratePayslipPDF finds only payslips of ownerID, unless it is 0.
+	GeneratePayslipPDF(ctx context.Context, id, ownerID uint) (*gopdf.GoPdf, *Payroll, error)
 	MarkAsPaid(ctx context.Context, id uint) error
 	DeleteDraft(ctx context.Context, id uint) error
 	DeleteDrafts(ctx context.Context, req *DeleteDraftsRequest) (*DeleteDraftsResponse, error)
@@ -488,10 +490,13 @@ func (s *service) GetDetail(ctx context.Context, id uint) (*PayrollDetailRespons
 	return &payrollDetail, nil
 }
 
-func (s *service) GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf, *Payroll, error) {
+func (s *service) GeneratePayslipPDF(ctx context.Context, id, ownerID uint) (*gopdf.GoPdf, *Payroll, error) {
 	payroll, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, nil, err
+	}
+	if ownerID != 0 && (payroll.Employee == nil || payroll.Employee.UserID != ownerID) {
+		return nil, nil, gorm.ErrRecordNotFound
 	}
 
 	company, err := s.company.FindByID(ctx, payroll.CompanyID)
@@ -836,7 +841,7 @@ func (s *service) BlastPayslipEmail(ctx context.Context, id uint) error {
 }
 
 func (s *service) generatePayslipPDFBytes(ctx context.Context, id uint) ([]byte, *Payroll, error) {
-	pdf, payroll, err := s.GeneratePayslipPDF(ctx, id)
+	pdf, payroll, err := s.GeneratePayslipPDF(ctx, id, 0)
 	if err != nil {
 		return nil, nil, err
 	}

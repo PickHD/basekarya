@@ -28,7 +28,7 @@ func TestService_GeneratePayslipPDF_UsesCompanyOfPayroll(t *testing.T) {
 	}, nil)
 	comp.On("FindByID", mock.Anything, mock.Anything).Return(&company.Company{Name: "Company"}, nil)
 
-	_, _, err := svc.GeneratePayslipPDF(testutil.CtxWithTenant(2, 1, false), 5)
+	_, _, err := svc.GeneratePayslipPDF(testutil.CtxWithTenant(2, 1, false), 5, 0)
 	require.NoError(t, err)
 
 	comp.AssertCalled(t, "FindByID", mock.Anything, uint(2))

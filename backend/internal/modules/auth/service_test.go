@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -16,7 +17,7 @@ func TestLogin_Success(t *testing.T) {
 	ctx := context.Background()
 
 	userProv.On("FindByUsername", ctx, "admin").Return(&user.User{
-		ID: 1, Username: "admin", PasswordHash: "hashed", Role: &rbac.Role{Name: "SUPERADMIN"}, IsPlatformAdmin: true,
+		ID: 1, Username: "admin", PasswordHash: "hashed", Role: &rbac.Role{Name: "SUPERADMIN"}, IsPlatformAdmin: true, IsActive: true,
 	}, nil)
 	hasher.On("CheckPasswordHash", "pass123", "hashed").Return(true)
 	tokenProv.On("GenerateToken", uint(1), uint(0), true, "SUPERADMIN", (*uint)(nil), []string(nil)).Return("jwt-token", nil)
@@ -107,4 +108,29 @@ func TestResetPassword_InvalidOTP(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.Equal(t, "invalid or expired OTP", err.Error())
+}
+
+func TestLogin_InactiveAccount(t *testing.T) {
+	account := &user.User{ID: 1, Username: "siti", PasswordHash: "hashed", Role: &rbac.Role{Name: "EMPLOYEE"}}
+	tests := []struct {
+		name          string
+		passwordValid bool
+		wantErr       string
+	}{
+		{"right password", true, ErrAccountInactive.Error()},
+		{"wrong password does not reveal it", false, "invalid credentials"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, userProv, hasher, tokenProv, _, _, _, _, _ := newTestAuthService()
+			userProv.On("FindByUsername", mock.Anything, "siti").Return(account, nil)
+			hasher.On("CheckPasswordHash", "pass", "hashed").Return(tt.passwordValid)
+			tokenProv.On("GenerateToken", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return("token", nil)
+
+			resp, err := svc.Login(context.Background(), "siti", "pass")
+
+			require.EqualError(t, err, tt.wantErr)
+			assert.Nil(t, resp)
+		})
+	}
 }

@@ -3,6 +3,7 @@ package auth
 import (
 	"basekarya-backend/pkg/logger"
 	"basekarya-backend/pkg/response"
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -27,6 +28,9 @@ func (h *Handler) Login(ctx echo.Context) error {
 	}
 
 	resp, err := h.service.Login(ctx.Request().Context(), req.Username, req.Password)
+	if errors.Is(err, ErrAccountInactive) {
+		return response.NewResponses[any](ctx, http.StatusForbidden, err.Error(), nil, err, nil)
+	}
 	if err != nil {
 		logger.Errorw("Login failed : ", err)
 
