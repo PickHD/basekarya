@@ -40,13 +40,15 @@ type TERBracketFilter struct {
 	Limit         int
 }
 
+// TERBracketRequest uses pointers for amounts where 0 is valid, so that a missing
+// value is still rejected.
 type TERBracketRequest struct {
-	Category         string  `json:"category" validate:"required"`
-	BracketNumber    int     `json:"bracket_number" validate:"required"`
-	MinMonthlySalary float64 `json:"min_monthly_salary" validate:"required"`
-	Rate             float64 `json:"rate" validate:"required"`
-	EffectiveFrom    string  `json:"effective_from" validate:"required"`
-	EffectiveUntil   *string `json:"effective_until"`
+	Category         string   `json:"category" validate:"required"`
+	BracketNumber    int      `json:"bracket_number" validate:"required"`
+	MinMonthlySalary *float64 `json:"min_monthly_salary" validate:"required,gte=0"`
+	Rate             *float64 `json:"rate" validate:"required,gte=0,lte=1"`
+	EffectiveFrom    string   `json:"effective_from" validate:"required"`
+	EffectiveUntil   *string  `json:"effective_until"`
 }
 
 type PTKPConfigRequest struct {

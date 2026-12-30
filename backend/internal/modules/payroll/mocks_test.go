@@ -2,9 +2,11 @@ package payroll
 
 import (
 	"context"
+	"time"
 
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/loan"
+	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/internal/modules/user"
 	"basekarya-backend/internal/testutil"
 	"basekarya-backend/pkg/constants"
@@ -120,6 +122,16 @@ func (m *mockOvertimeProvider) GetBulkActiveOvertimesByEmployeeIds(ctx context.C
 
 func (m *mockOvertimeProvider) UpdateBulkStatusByEmployeeId(ctx context.Context, employeeID uint, periodMonth, periodYear int, status constants.OvertimeStatus) error {
 	return m.Called(ctx, employeeID, periodMonth, periodYear, status).Error(0)
+}
+
+type mockTaxProvider struct{ mock.Mock }
+
+func (m *mockTaxProvider) CalculateTER(ctx context.Context, gross float64, status constants.MaritalStatus, dependents int, effectiveDate time.Time) (*tax.PPh21Result, error) {
+	args := m.Called(ctx, gross, status, dependents, effectiveDate.Format(time.DateOnly))
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*tax.PPh21Result), args.Error(1)
 }
 
 type mockService struct{ mock.Mock }

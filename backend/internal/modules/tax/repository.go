@@ -38,8 +38,10 @@ func (r *repository) scopedDB(ctx context.Context) *gorm.DB {
 
 func (r *repository) FindTERBrackets(ctx context.Context, category string, effectiveDate time.Time) ([]TERBracket, error) {
 	var brackets []TERBracket
+	// Compare calendar days: with a time of day, the last effective day would be excluded.
+	day := effectiveDate.Format(time.DateOnly)
 	query := utils.GetDBFromContext(ctx, r.db).
-		Where("category = ? AND effective_from <= ? AND (effective_until IS NULL OR effective_until >= ?)", category, effectiveDate, effectiveDate)
+		Where("category = ? AND DATE(effective_from) <= ? AND (effective_until IS NULL OR DATE(effective_until) >= ?)", category, day, day)
 
 	companyID := utils.GetCompanyIDFromCtx(ctx)
 	if companyID > 0 {

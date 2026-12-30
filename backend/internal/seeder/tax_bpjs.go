@@ -2,6 +2,7 @@ package seeder
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"basekarya-backend/internal/modules/bpjs"
@@ -49,8 +50,10 @@ func seedPTKPConfigs(tx *gorm.DB) error {
 	return nil
 }
 
+// seedTERBrackets seeds the monthly effective rates from the annex of PP 58/2023.
+// MinMonthlySalary is the exclusive lower bound of a bracket ("di atas Rp...").
 func seedTERBrackets(tx *gorm.DB) error {
-	efFrom := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	efFrom := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	catA := []tax.TERBracket{
 		{Category: "A", BracketNumber: 1, MinMonthlySalary: 0, Rate: 0.0, EffectiveFrom: efFrom},
@@ -99,19 +102,118 @@ func seedTERBrackets(tx *gorm.DB) error {
 		{Category: "A", BracketNumber: 44, MinMonthlySalary: 1400000000, Rate: 0.3400, EffectiveFrom: efFrom},
 	}
 
-	for _, b := range catA {
+	catB := []tax.TERBracket{
+		{Category: "B", BracketNumber: 1, MinMonthlySalary: 0, Rate: 0.0, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 2, MinMonthlySalary: 6200000, Rate: 0.0025, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 3, MinMonthlySalary: 6500000, Rate: 0.0050, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 4, MinMonthlySalary: 6850000, Rate: 0.0075, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 5, MinMonthlySalary: 7300000, Rate: 0.0100, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 6, MinMonthlySalary: 9200000, Rate: 0.0150, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 7, MinMonthlySalary: 10750000, Rate: 0.0200, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 8, MinMonthlySalary: 11250000, Rate: 0.0250, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 9, MinMonthlySalary: 11600000, Rate: 0.0300, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 10, MinMonthlySalary: 12600000, Rate: 0.0400, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 11, MinMonthlySalary: 13600000, Rate: 0.0500, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 12, MinMonthlySalary: 14950000, Rate: 0.0600, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 13, MinMonthlySalary: 16400000, Rate: 0.0700, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 14, MinMonthlySalary: 18450000, Rate: 0.0800, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 15, MinMonthlySalary: 21850000, Rate: 0.0900, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 16, MinMonthlySalary: 26000000, Rate: 0.1000, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 17, MinMonthlySalary: 27700000, Rate: 0.1100, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 18, MinMonthlySalary: 29350000, Rate: 0.1200, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 19, MinMonthlySalary: 31450000, Rate: 0.1300, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 20, MinMonthlySalary: 33950000, Rate: 0.1400, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 21, MinMonthlySalary: 37100000, Rate: 0.1500, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 22, MinMonthlySalary: 41100000, Rate: 0.1600, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 23, MinMonthlySalary: 45800000, Rate: 0.1700, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 24, MinMonthlySalary: 49500000, Rate: 0.1800, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 25, MinMonthlySalary: 53800000, Rate: 0.1900, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 26, MinMonthlySalary: 58500000, Rate: 0.2000, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 27, MinMonthlySalary: 64000000, Rate: 0.2100, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 28, MinMonthlySalary: 71000000, Rate: 0.2200, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 29, MinMonthlySalary: 80000000, Rate: 0.2300, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 30, MinMonthlySalary: 93000000, Rate: 0.2400, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 31, MinMonthlySalary: 109000000, Rate: 0.2500, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 32, MinMonthlySalary: 129000000, Rate: 0.2600, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 33, MinMonthlySalary: 163000000, Rate: 0.2700, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 34, MinMonthlySalary: 211000000, Rate: 0.2800, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 35, MinMonthlySalary: 374000000, Rate: 0.2900, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 36, MinMonthlySalary: 459000000, Rate: 0.3000, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 37, MinMonthlySalary: 555000000, Rate: 0.3100, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 38, MinMonthlySalary: 704000000, Rate: 0.3200, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 39, MinMonthlySalary: 957000000, Rate: 0.3300, EffectiveFrom: efFrom},
+		{Category: "B", BracketNumber: 40, MinMonthlySalary: 1405000000, Rate: 0.3400, EffectiveFrom: efFrom},
+	}
+
+	catC := []tax.TERBracket{
+		{Category: "C", BracketNumber: 1, MinMonthlySalary: 0, Rate: 0.0, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 2, MinMonthlySalary: 6600000, Rate: 0.0025, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 3, MinMonthlySalary: 6950000, Rate: 0.0050, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 4, MinMonthlySalary: 7350000, Rate: 0.0075, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 5, MinMonthlySalary: 7800000, Rate: 0.0100, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 6, MinMonthlySalary: 8850000, Rate: 0.0125, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 7, MinMonthlySalary: 9800000, Rate: 0.0150, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 8, MinMonthlySalary: 10950000, Rate: 0.0175, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 9, MinMonthlySalary: 11200000, Rate: 0.0200, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 10, MinMonthlySalary: 12050000, Rate: 0.0300, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 11, MinMonthlySalary: 12950000, Rate: 0.0400, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 12, MinMonthlySalary: 14150000, Rate: 0.0500, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 13, MinMonthlySalary: 15550000, Rate: 0.0600, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 14, MinMonthlySalary: 17050000, Rate: 0.0700, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 15, MinMonthlySalary: 19500000, Rate: 0.0800, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 16, MinMonthlySalary: 22700000, Rate: 0.0900, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 17, MinMonthlySalary: 26600000, Rate: 0.1000, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 18, MinMonthlySalary: 28100000, Rate: 0.1100, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 19, MinMonthlySalary: 30100000, Rate: 0.1200, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 20, MinMonthlySalary: 32600000, Rate: 0.1300, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 21, MinMonthlySalary: 35400000, Rate: 0.1400, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 22, MinMonthlySalary: 38900000, Rate: 0.1500, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 23, MinMonthlySalary: 43000000, Rate: 0.1600, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 24, MinMonthlySalary: 47400000, Rate: 0.1700, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 25, MinMonthlySalary: 51200000, Rate: 0.1800, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 26, MinMonthlySalary: 55800000, Rate: 0.1900, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 27, MinMonthlySalary: 60400000, Rate: 0.2000, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 28, MinMonthlySalary: 66700000, Rate: 0.2100, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 29, MinMonthlySalary: 74500000, Rate: 0.2200, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 30, MinMonthlySalary: 83200000, Rate: 0.2300, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 31, MinMonthlySalary: 95600000, Rate: 0.2400, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 32, MinMonthlySalary: 110000000, Rate: 0.2500, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 33, MinMonthlySalary: 134000000, Rate: 0.2600, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 34, MinMonthlySalary: 169000000, Rate: 0.2700, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 35, MinMonthlySalary: 221000000, Rate: 0.2800, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 36, MinMonthlySalary: 390000000, Rate: 0.2900, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 37, MinMonthlySalary: 463000000, Rate: 0.3000, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 38, MinMonthlySalary: 561000000, Rate: 0.3100, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 39, MinMonthlySalary: 709000000, Rate: 0.3200, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 40, MinMonthlySalary: 965000000, Rate: 0.3300, EffectiveFrom: efFrom},
+		{Category: "C", BracketNumber: 41, MinMonthlySalary: 1419000000, Rate: 0.3400, EffectiveFrom: efFrom},
+	}
+
+	for _, b := range slices.Concat(catA, catB, catC) {
 		var existing tax.TERBracket
-		err := tx.Where("category = ? AND bracket_number = ?", b.Category, b.BracketNumber).First(&existing).Error
+		err := tx.Where("category = ? AND bracket_number = ? AND company_id IS NULL", b.Category, b.BracketNumber).First(&existing).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			if err := tx.Create(&b).Error; err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
+		} else if seededWithOldDate(existing, b) {
+			if err := tx.Model(&existing).Update("effective_from", b.EffectiveFrom).Error; err != nil {
+				return err
+			}
 		}
 	}
 
 	return nil
+}
+
+// seededWithOldDate reports whether existing is an unedited row from an earlier
+// version of this seed, which dated the rates from 2026 instead of 2024.
+func seededWithOldDate(existing, seed tax.TERBracket) bool {
+	return existing.EffectiveFrom.Format(time.DateOnly) == "2026-01-01" &&
+		existing.MinMonthlySalary == seed.MinMonthlySalary &&
+		existing.Rate == seed.Rate
 }
 
 func seedBPJSRateConfigs(tx *gorm.DB) error {

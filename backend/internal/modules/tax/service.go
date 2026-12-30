@@ -11,7 +11,7 @@ import (
 )
 
 type Service interface {
-	CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int) (*PPh21Result, error)
+	CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*PPh21Result, error)
 	ReconcileAnnual(ctx context.Context, year int, ptkpCode string, grossAnnual float64, monthlyDetails []MonthlyTaxEntry) (*AnnualSettlement, error)
 	CreateTERBracket(ctx context.Context, req *TERBracketRequest) error
 	GetTERBracketByID(ctx context.Context, id uint) (*TERBracket, error)
@@ -33,11 +33,11 @@ func NewService(repo Repository) Service {
 	return &service{repo}
 }
 
-func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int) (*PPh21Result, error) {
+func (s *service) CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*PPh21Result, error) {
 	ptkpCode := derivePTKPCode(maritalStatus, dependentsCount)
 	terCategory := deriveTERCategory(ptkpCode)
 
-	brackets, err := s.repo.FindTERBrackets(ctx, terCategory, time.Now())
+	brackets, err := s.repo.FindTERBrackets(ctx, terCategory, effectiveDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find TER brackets: %w", err)
 	}
@@ -100,7 +100,7 @@ func (s *service) CreateTERBracket(ctx context.Context, req *TERBracketRequest) 
 	companyID := utils.GetCompanyIDFromCtx(ctx)
 	b := &TERBracket{
 		Category: req.Category, BracketNumber: req.BracketNumber,
-		MinMonthlySalary: req.MinMonthlySalary, Rate: req.Rate,
+		MinMonthlySalary: *req.MinMonthlySalary, Rate: *req.Rate,
 		EffectiveFrom: from,
 	}
 	if companyID > 0 {
@@ -127,8 +127,8 @@ func (s *service) UpdateTERBracket(ctx context.Context, id uint, req *TERBracket
 	}
 	bracket.Category = req.Category
 	bracket.BracketNumber = req.BracketNumber
-	bracket.MinMonthlySalary = req.MinMonthlySalary
-	bracket.Rate = req.Rate
+	bracket.MinMonthlySalary = *req.MinMonthlySalary
+	bracket.Rate = *req.Rate
 	from, err := time.Parse("2006-01-02", req.EffectiveFrom)
 	if err != nil {
 		return fmt.Errorf("invalid effective_from: %w", err)
@@ -221,10 +221,12 @@ func deriveTERCategory(ptkpCode string) string {
 	}
 }
 
+// findTERRate treats MinMonthlySalary as an exclusive lower bound: PP 58/2023
+// defines each bracket as "above X up to and including Y".
 func findTERRate(brackets []TERBracket, grossIncome float64) float64 {
 	var matchedRate float64
 	for _, b := range brackets {
-		if grossIncome >= b.MinMonthlySalary {
+		if grossIncome > b.MinMonthlySalary {
 			matchedRate = b.Rate
 		} else {
 			break

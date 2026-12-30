@@ -9,7 +9,8 @@ export function useTerBrackets(category: string) {
     queryKey: ["ter-brackets", category],
     queryFn: async () => {
       const { data } = await api.get<ApiResponse<TERBracket[]>>("/admin/tax/ter-brackets", {
-        params: { category },
+        // The API returns 10 rows by default; a category has up to 44 brackets.
+        params: { category, limit: 100 },
       });
       return data.data ?? [];
     },

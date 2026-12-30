@@ -98,6 +98,9 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 	var successCount int
 	periodDate := time.Date(req.Year, time.Month(req.Month), 1, 0, 0, 0, 0, time.Local)
 
+	// tax falls due at the end of the month, so use the rates in force on its last day
+	taxDate := periodDate.AddDate(0, 1, -1)
+
 	var payrollsToInsert []Payroll
 
 	for _, emp := range employees {
@@ -137,12 +140,11 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 		// Calculate PPh 21 TER
 		var pph21Amount float64
 		if s.taxProv != nil {
-			result, err := s.taxProv.CalculateTER(ctx, baseSalary, emp.MaritalStatus, emp.DependentsCount)
+			result, err := s.taxProv.CalculateTER(ctx, baseSalary, emp.MaritalStatus, emp.DependentsCount, taxDate)
 			if err != nil {
-				logger.Warn("failed to calculate PPh 21 for employee %d: %v", emp.ID, err)
-			} else {
-				pph21Amount = result.MonthlyPPh21
+				return nil, fmt.Errorf("failed to calculate PPh 21 for employee %s: %w", emp.FullName, err)
 			}
+			pph21Amount = result.MonthlyPPh21
 		}
 
 		// Calculate BPJS contributions
