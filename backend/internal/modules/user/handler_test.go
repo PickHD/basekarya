@@ -493,3 +493,27 @@ func TestHandler_CreateEmployee_InvalidJoinDate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 }
+
+func TestHandler_UnknownPlacementIsABadRequest(t *testing.T) {
+	for _, svcErr := range []error{ErrRoleNotFound, ErrDepartmentNotFound, ErrShiftNotFound} {
+		t.Run(svcErr.Error(), func(t *testing.T) {
+			svc := new(mockService)
+			svc.On("CreateEmployee", mock.Anything, mock.Anything).Return(nil, svcErr)
+			svc.On("UpdateEmployee", mock.Anything, uint(1), mock.Anything).Return(svcErr)
+			handler := NewHandler(svc)
+
+			rec, err := testutil.NewAPITest(t, http.MethodPost, "/api/employees", CreateEmployeeRequest{
+				FullName: "Siti", NIK: "EMP001", DepartmentID: 1, ShiftID: 1, RoleID: 1, BaseSalary: 1,
+				Email: "siti@example.com", Position: "Staff", MaritalStatus: "TK",
+			}).Execute(handler.CreateEmployee)
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusBadRequest, rec.Code)
+			assert.Contains(t, rec.Body.String(), svcErr.Error())
+
+			rec, err = testutil.NewAPITest(t, http.MethodPut, "/api/employees/:id", UpdateEmployeeRequest{}).
+				WithPathParams(map[string]string{"id": "1"}).Execute(handler.UpdateEmployee)
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusBadRequest, rec.Code)
+		})
+	}
+}

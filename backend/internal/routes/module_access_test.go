@@ -24,6 +24,12 @@ func (d *deniedModules) HasAccess(_ context.Context, _ uint, module string) (boo
 
 func (d *deniedModules) CheckEmployeeLimit(context.Context) (bool, error) { return true, nil }
 
+// allowedModules grants every module.
+type allowedModules struct{}
+
+func (allowedModules) HasAccess(context.Context, uint, string) (bool, error) { return true, nil }
+func (allowedModules) CheckEmployeeLimit(context.Context) (bool, error)      { return true, nil }
+
 type activeAccounts struct{}
 
 func (activeAccounts) IsUserActive(context.Context, uint) (bool, error) { return true, nil }
