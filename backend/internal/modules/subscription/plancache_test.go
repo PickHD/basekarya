@@ -4,6 +4,7 @@ import (
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/pkg/constants"
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -142,4 +143,30 @@ func TestPlanCacheService_CheckEmployeeLimit(t *testing.T) {
 	allowed, err := svc.CheckEmployeeLimit(ctx)
 	require.NoError(t, err)
 	assert.False(t, allowed)
+}
+
+func TestPlanCacheService_InactiveSubscriptionFallsBackToFreeModules(t *testing.T) {
+	for _, status := range []string{constants.SubStatusPendingPayment, constants.SubStatusExpired} {
+		for _, cached := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s cached=%t", status, cached), func(t *testing.T) {
+				svc, mr, db := setupPlanCacheTest(t)
+				defer mr.Close()
+
+				features := `{"modules":["attendance","leave","payroll"]}`
+				require.NoError(t, db.Exec(`INSERT INTO subscription_plans (id, name, slug, features) VALUES (1, 'Basic', 'basic', ?)`, features).Error)
+				require.NoError(t, db.Exec(`INSERT INTO companies (id, name, subscription_plan_id, subscription_status) VALUES (1, 'TestCo', 1, ?)`, status).Error)
+				if cached {
+					require.NoError(t, mr.Set("subscription:features:1", features))
+				}
+
+				hasPayroll, err := svc.HasAccess(context.Background(), 1, "payroll")
+				require.NoError(t, err)
+				assert.False(t, hasPayroll, "paid module needs an active subscription")
+
+				hasAttendance, err := svc.HasAccess(context.Background(), 1, "attendance")
+				require.NoError(t, err)
+				assert.True(t, hasAttendance, "free modules stay available")
+			})
+		}
+	}
 }
