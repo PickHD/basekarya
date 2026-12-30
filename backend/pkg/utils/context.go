@@ -68,6 +68,15 @@ func TenantScope(ctx context.Context, db *gorm.DB) *gorm.DB {
 	return db.Where("company_id = ?", companyID)
 }
 
+// TenantCacheID returns the tenant ID to use in cache keys. It mirrors
+// TenantScope: callers that see unfiltered data all share tenant 0.
+func TenantCacheID(ctx context.Context) uint {
+	if IsPlatformAdminFromCtx(ctx) {
+		return 0
+	}
+	return GetCompanyIDFromCtx(ctx)
+}
+
 // DetachContext returns a new context with tenant values preserved but
 // without any transaction reference. Use this when spawning goroutines
 // that need to perform DB operations independently of the parent transaction.

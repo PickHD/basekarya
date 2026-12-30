@@ -44,25 +44,38 @@ func (s *service) CreateRole(ctx context.Context, req *CreateRoleRequest) error 
 			return errors.New("role already exists")
 		}
 
+		companyID := utils.GetCompanyIDFromCtx(ctx)
+
 		err = s.repo.Create(ctx, &Role{
-			CompanyID: utils.GetCompanyIDFromCtx(ctx),
-			Name: req.Name,
+			CompanyID: companyID,
+			Name:      req.Name,
 		})
 		if err != nil {
 			return errors.New("failed to create role")
 		}
 
-		err = s.cache.Del(ctx, constants.ROLE_CACHE_KEY)
-		if err != nil {
-			return errors.New("failed to delete role cache")
+		// Tenant 0 is the unfiltered list served to platform admins.
+		for _, tenantID := range []uint{companyID, 0} {
+			if err := s.cache.Del(ctx, fmt.Sprintf(constants.ROLE_CACHE_KEY, tenantID)); err != nil {
+				return errors.New("failed to delete role cache")
+			}
 		}
 
 		return nil
 	})
 }
 
+// RolePermissionCacheKeys lists every key that may hold the permissions of a
+// role: the one of the owning company and the one used by platform admins.
+func RolePermissionCacheKeys(companyID, roleID uint) []string {
+	return []string{
+		fmt.Sprintf(constants.ROLE_PERMISSION_CACHE_KEY, companyID, roleID),
+		fmt.Sprintf(constants.ROLE_PERMISSION_CACHE_KEY, 0, roleID),
+	}
+}
+
 func (s *service) GetRolePermissions(ctx context.Context, roleID uint) (*RolePermissionsResponse, error) {
-	cacheKey := fmt.Sprintf(constants.ROLE_PERMISSION_CACHE_KEY, roleID)
+	cacheKey := fmt.Sprintf(constants.ROLE_PERMISSION_CACHE_KEY, utils.TenantCacheID(ctx), roleID)
 
 	cacheData, err := s.cache.Get(ctx, cacheKey)
 	if err == redis.Nil {
@@ -110,7 +123,7 @@ func (s *service) GetRolePermissions(ctx context.Context, roleID uint) (*RolePer
 
 func (s *service) AssignPermissions(ctx context.Context, roleID uint, req *AssignPermissionsRequest) error {
 	return s.transactionManager.RunInTransaction(ctx, func(ctx context.Context) error {
-		_, err := s.repo.FindRoleByID(ctx, roleID)
+		role, err := s.repo.FindRoleByID(ctx, roleID)
 		if err != nil {
 			return errors.New("role not found")
 		}
@@ -129,9 +142,10 @@ func (s *service) AssignPermissions(ctx context.Context, roleID uint, req *Assig
 			return err
 		}
 
-		err = s.cache.Del(ctx, fmt.Sprintf(constants.ROLE_PERMISSION_CACHE_KEY, roleID))
-		if err != nil {
-			return err
+		for _, key := range RolePermissionCacheKeys(role.CompanyID, roleID) {
+			if err := s.cache.Del(ctx, key); err != nil {
+				return err
+			}
 		}
 
 		return nil
@@ -257,7 +271,9 @@ func buildPermissionResponse(data []Permission) []PermissionResponse {
 }
 
 func (s *service) GetAllRoles(ctx context.Context) ([]RoleResponse, error) {
-	cacheData, err := s.cache.Get(ctx, constants.ROLE_CACHE_KEY)
+	cacheKey := fmt.Sprintf(constants.ROLE_CACHE_KEY, utils.TenantCacheID(ctx))
+
+	cacheData, err := s.cache.Get(ctx, cacheKey)
 	if err == redis.Nil {
 		data, err := s.repo.FindAllRoles(ctx)
 		if err != nil {
@@ -282,7 +298,7 @@ func (s *service) GetAllRoles(ctx context.Context) ([]RoleResponse, error) {
 			return nil, err
 		}
 
-		err = s.cache.Set(ctx, constants.ROLE_CACHE_KEY, parsedData, 24*time.Hour)
+		err = s.cache.Set(ctx, cacheKey, parsedData, 24*time.Hour)
 		if err != nil {
 			return nil, err
 		}

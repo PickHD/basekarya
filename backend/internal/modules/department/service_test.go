@@ -14,11 +14,11 @@ func TestService_GetAll(t *testing.T) {
 	repo := new(mockRepo)
 	cache := new(mockCacheProvider)
 
-	cache.On("Get", mock.Anything, "department:all").Return("", redis.Nil)
+	cache.On("Get", mock.Anything, "department:all:0").Return("", redis.Nil)
 	repo.On("FindAll", mock.Anything).Return([]Department{
 		{ID: 1, Name: "Engineering"},
 	}, nil)
-	cache.On("Set", mock.Anything, "department:all", mock.Anything, mock.Anything).Return(nil)
+	cache.On("Set", mock.Anything, "department:all:0", mock.Anything, mock.Anything).Return(nil)
 
 	svc := NewService(repo, cache)
 	result, err := svc.GetAll(ctx)
@@ -51,7 +51,7 @@ func TestService_Create(t *testing.T) {
 	req := &CreateDepartmentRequest{Name: "Finance"}
 	repo.On("ExistsByName", mock.Anything, "Finance", uint(0)).Return(false, nil)
 	repo.On("Create", mock.Anything, mock.AnythingOfType("*department.Department")).Return(nil)
-	cache.On("Del", mock.Anything, "department:all").Return(nil)
+	cache.On("Del", mock.Anything, "department:all:0").Return(nil)
 
 	svc := NewService(repo, cache)
 	result, err := svc.Create(ctx, req)
@@ -84,7 +84,7 @@ func TestService_Update(t *testing.T) {
 	repo.On("FindByID", mock.Anything, uint(1)).Return(&Department{ID: 1, Name: "Old"}, nil)
 	repo.On("ExistsByName", mock.Anything, "Tech", uint(1)).Return(false, nil)
 	repo.On("Update", mock.Anything, mock.AnythingOfType("*department.Department")).Return(nil)
-	cache.On("Del", mock.Anything, "department:all").Return(nil)
+	cache.On("Del", mock.Anything, "department:all:0").Return(nil)
 
 	svc := NewService(repo, cache)
 	result, err := svc.Update(ctx, 1, req)
@@ -100,7 +100,7 @@ func TestService_Delete(t *testing.T) {
 
 	repo.On("FindByID", mock.Anything, uint(1)).Return(&Department{ID: 1, Name: "IT"}, nil)
 	repo.On("Delete", mock.Anything, uint(1)).Return(nil)
-	cache.On("Del", mock.Anything, "department:all").Return(nil)
+	cache.On("Del", mock.Anything, "department:all:0").Return(nil)
 
 	svc := NewService(repo, cache)
 	err := svc.Delete(ctx, 1)

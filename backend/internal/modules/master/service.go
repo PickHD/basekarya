@@ -2,8 +2,10 @@ package master
 
 import (
 	"basekarya-backend/pkg/constants"
+	"basekarya-backend/pkg/utils"
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -24,7 +26,9 @@ func NewService(repo Repository, cache CacheProvider) Service {
 }
 
 func (s *service) GetAllShifts(ctx context.Context) ([]LookupResponse, error) {
-	cacheData, err := s.cache.Get(context.Background(), constants.SHIFT_CACHE_KEY)
+	cacheKey := fmt.Sprintf(constants.SHIFT_CACHE_KEY, utils.TenantCacheID(ctx))
+
+	cacheData, err := s.cache.Get(context.Background(), cacheKey)
 	if err == redis.Nil {
 		var results []LookupResponse
 		data, err := s.repo.FindAllShifts(ctx)
@@ -46,7 +50,7 @@ func (s *service) GetAllShifts(ctx context.Context) ([]LookupResponse, error) {
 			return nil, err
 		}
 
-		err = s.cache.Set(context.Background(), constants.SHIFT_CACHE_KEY, parsedData, 24*time.Hour)
+		err = s.cache.Set(context.Background(), cacheKey, parsedData, 24*time.Hour)
 		if err != nil {
 			return nil, err
 		}
@@ -64,7 +68,9 @@ func (s *service) GetAllShifts(ctx context.Context) ([]LookupResponse, error) {
 }
 
 func (s *service) GetAllLeaveTypes(ctx context.Context) ([]LookupLeaveTypeResponse, error) {
-	cacheData, err := s.cache.Get(context.Background(), constants.LEAVE_TYPE_CACHE_KEY)
+	cacheKey := fmt.Sprintf(constants.LEAVE_TYPE_CACHE_KEY, utils.TenantCacheID(ctx))
+
+	cacheData, err := s.cache.Get(context.Background(), cacheKey)
 	if err == redis.Nil {
 		var results []LookupLeaveTypeResponse
 		data, err := s.repo.FindAllLeaveTypes(ctx)
@@ -88,7 +94,7 @@ func (s *service) GetAllLeaveTypes(ctx context.Context) ([]LookupLeaveTypeRespon
 			return nil, err
 		}
 
-		err = s.cache.Set(context.Background(), constants.LEAVE_TYPE_CACHE_KEY, parsedData, 24*time.Hour)
+		err = s.cache.Set(context.Background(), cacheKey, parsedData, 24*time.Hour)
 		if err != nil {
 			return nil, err
 		}

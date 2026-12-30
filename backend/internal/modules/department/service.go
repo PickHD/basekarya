@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -30,7 +31,9 @@ func NewService(repo Repository, cache CacheProvider) Service {
 }
 
 func (s *service) GetAll(ctx context.Context) ([]LookupResponse, error) {
-	cacheData, err := s.cache.Get(context.Background(), constants.DEPARTMEN_CACHE_KEY)
+	cacheKey := fmt.Sprintf(constants.DEPARTMEN_CACHE_KEY, utils.TenantCacheID(ctx))
+
+	cacheData, err := s.cache.Get(context.Background(), cacheKey)
 	if err == redis.Nil {
 		var results []LookupResponse
 		data, err := s.repo.FindAll(ctx)
@@ -47,7 +50,7 @@ func (s *service) GetAll(ctx context.Context) ([]LookupResponse, error) {
 			return nil, err
 		}
 
-		err = s.cache.Set(context.Background(), constants.DEPARTMEN_CACHE_KEY, parsedData, 24*time.Hour)
+		err = s.cache.Set(context.Background(), cacheKey, parsedData, 24*time.Hour)
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +92,7 @@ func (s *service) Create(ctx context.Context, req *CreateDepartmentRequest) (*Lo
 		return nil, err
 	}
 
-	_ = s.cache.Del(context.Background(), constants.DEPARTMEN_CACHE_KEY)
+	s.invalidateCache(dept.CompanyID)
 
 	return &LookupResponse{ID: dept.ID, Name: dept.Name}, nil
 }
@@ -116,13 +119,13 @@ func (s *service) Update(ctx context.Context, id uint, req *UpdateDepartmentRequ
 		return nil, err
 	}
 
-	_ = s.cache.Del(context.Background(), constants.DEPARTMEN_CACHE_KEY)
+	s.invalidateCache(dept.CompanyID)
 
 	return &LookupResponse{ID: dept.ID, Name: dept.Name}, nil
 }
 
 func (s *service) Delete(ctx context.Context, id uint) error {
-	_, err := s.repo.FindByID(ctx, id)
+	dept, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("department not found")
@@ -134,7 +137,14 @@ func (s *service) Delete(ctx context.Context, id uint) error {
 		return err
 	}
 
-	_ = s.cache.Del(context.Background(), constants.DEPARTMEN_CACHE_KEY)
+	s.invalidateCache(dept.CompanyID)
 
 	return nil
+}
+
+// invalidateCache drops the list of the owning company and the unfiltered list
+// served to platform admins (tenant 0).
+func (s *service) invalidateCache(companyID uint) {
+	_ = s.cache.Del(context.Background(), fmt.Sprintf(constants.DEPARTMEN_CACHE_KEY, companyID))
+	_ = s.cache.Del(context.Background(), fmt.Sprintf(constants.DEPARTMEN_CACHE_KEY, 0))
 }
