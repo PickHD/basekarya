@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, FileDown, Clock, User } from "lucide-react";
 import { StageBadge } from "./StageBadge";
 import { useApplicantDetail } from "../hooks/useApplicant";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface Props {
   open: boolean;
@@ -17,7 +18,7 @@ interface Props {
 }
 
 export function ApplicantDetailDialog({ open, onOpenChange, applicantId }: Props) {
-  const { data: applicant, isLoading } = useApplicantDetail(applicantId);
+  const { data: applicant, isLoading, isLoadingError, error, refetch } = useApplicantDetail(applicantId);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -30,6 +31,8 @@ export function ApplicantDetailDialog({ open, onOpenChange, applicantId }: Props
           <div className="flex justify-center py-10">
             <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
           </div>
+        ) : isLoadingError ? (
+          <LoadError error={error} onRetry={refetch} />
         ) : !applicant ? (
           <p className="text-center text-slate-500 py-6">No data found</p>
         ) : (

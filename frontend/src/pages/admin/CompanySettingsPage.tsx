@@ -28,12 +28,13 @@ import { CompanyProfileForm } from "@/features/company/components/CompanyProfile
 import { useSubscriptionPlans } from "@/features/auth/hooks/useAuth";
 import { useRequestUpgrade } from "@/features/subscription/hooks/useSubscription";
 import { cn } from "@/lib/utils";
+import { LoadError } from "@/components/shared/LoadError";
 
 // Must match renewalWindowDays in the backend subscription service.
 const RENEWAL_WINDOW_DAYS = 7;
 
 export default function CompanySettingsPage() {
-  const { data: company, isLoading, isError } = useCompanyProfile();
+  const { data: company, isLoading, isLoadingError, error, refetch } = useCompanyProfile();
   const { data: plansData } = useSubscriptionPlans();
   const { mutate: requestUpgrade, isPending: isUpgrading } = useRequestUpgrade();
 
@@ -45,13 +46,8 @@ export default function CompanySettingsPage() {
     );
   }
 
-  if (isError || !company) {
-    return (
-      <div className="p-10 text-center text-red-500">
-        Failed to load company profile. Please try again later.
-      </div>
-    );
-  }
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
+  if (!company) return null;
 
   const plans = plansData?.data || [];
   const isPendingPayment = company.subscription_status === "PENDING_PAYMENT";

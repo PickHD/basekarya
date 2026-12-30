@@ -40,9 +40,10 @@ import {
 } from "@/features/subscription/hooks/useSubscription";
 import type { SubscriptionRequestItem } from "@/features/subscription/types";
 import { useDebounce } from "@/hooks/useDebounce";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function SubscriptionAdminPage() {
-  const { data, isLoading } = useAllRequests();
+  const { data, isLoading, isLoadingError, error, refetch } = useAllRequests();
   const { mutate: reviewRequest, isPending: isReviewing } = useReviewRequest();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 500);
@@ -188,6 +189,8 @@ export default function SubscriptionAdminPage() {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : filtered.length === 0 ? (
             <div className="text-center py-10 text-slate-500">
               {allRequests.length === 0

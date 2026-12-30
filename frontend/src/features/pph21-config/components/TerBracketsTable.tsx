@@ -16,6 +16,7 @@ import { useTerBrackets, useTerBracketMutations } from "../hooks/usePph21Config"
 import { TER_CATEGORIES } from "../types";
 import type { TERBracket } from "../types";
 import type { UseMutationResult } from "@tanstack/react-query";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface EditableRowProps {
   bracket?: TERBracket;
@@ -151,7 +152,7 @@ function StaticRow({
 export function TerBracketsTable() {
   const [activeCategory, setActiveCategory] = useState("A");
   const [editingId, setEditingId] = useState<number | "new" | null>(null);
-  const { data: brackets, isLoading } = useTerBrackets(activeCategory);
+  const { data: brackets, isLoading, isLoadingError, error, refetch } = useTerBrackets(activeCategory);
   const { createMutation, updateMutation, deleteMutation } = useTerBracketMutations();
 
   const sortedBrackets = (brackets ?? [])
@@ -187,6 +188,8 @@ export function TerBracketsTable() {
         <div className="flex items-center justify-center py-8">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+      ) : isLoadingError ? (
+        <LoadError error={error} onRetry={refetch} />
       ) : (
         <>
           <div className="hidden md:block">

@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useAllPermissions, useAssignPermissions } from "@/features/role/hooks/useRole";
 import type { Role, Permission } from "@/features/role/types";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface RolePermissionsDialogProps {
   open: boolean;
@@ -24,7 +25,7 @@ export function RolePermissionsDialog({
   onOpenChange,
   role,
 }: RolePermissionsDialogProps) {
-  const { data: allPermissions, isLoading: isLoadingPermissions } = useAllPermissions();
+  const { data: allPermissions, isLoading: isLoadingPermissions, isLoadingError, error, refetch } = useAllPermissions();
   const { mutate: assignPermissions, isPending } = useAssignPermissions();
 
   const [selectedIds, setSelectedIds] = useState<number[]>(
@@ -85,6 +86,8 @@ export function RolePermissionsDialog({
               <div className="flex justify-center py-10">
                 <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
               </div>
+            ) : isLoadingError ? (
+              <LoadError error={error} onRetry={refetch} />
             ) : groupedPermissions.length > 0 ? (
               groupedPermissions.map((groupData) => {
                 const module = groupData.group.name;
@@ -134,7 +137,7 @@ export function RolePermissionsDialog({
                 );
               })
             ) : (
-              <div className="text-center py-10 text-slate-500">Failed to load permissions.</div>
+              <div className="text-center py-10 text-slate-500">Belum ada hak akses.</div>
             )}
           </div>
 

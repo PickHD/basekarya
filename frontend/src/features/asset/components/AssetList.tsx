@@ -26,6 +26,7 @@ import { useAssets, useExportAssets } from "@/features/asset/hooks/useAsset";
 import { AssetDetailDialog } from "./AssetDetailDialog";
 import { AssetCreateDialog } from "./AssetCreateDialog";
 import { AssetCategoryDialog } from "./AssetCategoryDialog";
+import { LoadError } from "@/components/shared/LoadError";
 
 export const AssetList = () => {
   const { hasPermission } = usePermissions();
@@ -33,7 +34,7 @@ export const AssetList = () => {
   const [statusFilter, setStatusFilter] = useState("");
   const [conditionFilter, setConditionFilter] = useState("");
 
-  const { data, isLoading } = useAssets({
+  const { data, isLoading, isLoadingError, error, refetch } = useAssets({
     page,
     limit: 10,
     status: statusFilter,
@@ -155,6 +156,8 @@ export const AssetList = () => {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

@@ -14,15 +14,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LoadError } from "@/components/shared/LoadError";
 
 export function RoleList() {
-  const { data: roles, isLoading: rolesLoading } = useRoles();
+  const { data: roles, isLoading: rolesLoading, isLoadingError, error, refetch } = useRoles();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
 
-  const { data: selectedRoleData, isLoading: roleDetailsLoading } = useRoleDetails(
-    selectedRoleId?.toString() || ""
-  );
+  const roleDetails = useRoleDetails(selectedRoleId?.toString() || "");
+  const { data: selectedRoleData, isLoading: roleDetailsLoading } = roleDetails;
 
   const isPermissionsDialogOpen = !!selectedRoleId && !!selectedRoleData;
 
@@ -64,10 +64,15 @@ export function RoleList() {
           </div>
         </CardHeader>
         <CardContent>
+          {roleDetails.isLoadingError && (
+            <LoadError error={roleDetails.error} onRetry={roleDetails.refetch} />
+          )}
           {rolesLoading ? (
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : roles?.data?.length === 0 ? (
             <div className="col-span-full text-center py-20 border rounded-lg bg-slate-50 text-slate-500">
               <Shield className="h-12 w-12 mx-auto mb-4 text-slate-300" />

@@ -14,10 +14,13 @@ const ReactQueryDevtoolsWrapper = React.lazy(() =>
 
 const queryClient = new QueryClient({
   defaultOptions: {
+    // "always" reports a lost connection. By default a request waits for it without a word.
     queries: {
+      networkMode: "always",
       refetchOnWindowFocus: false,
       retry: 1,
     },
+    mutations: { networkMode: "always" },
   },
 });
 

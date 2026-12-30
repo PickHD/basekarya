@@ -26,6 +26,7 @@ import { useOvertime, useOvertimeAction } from "@/features/overtime/hooks/useOve
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
 import { format, isValid } from "date-fns";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface OvertimeDetailDialogProps {
   open: boolean;
@@ -38,7 +39,7 @@ export function OvertimeDetailDialog({
   onOpenChange,
   overtimeId,
 }: OvertimeDetailDialogProps) {
-  const { data, isLoading } = useOvertime(overtimeId?.toString() || "");
+  const { data, isLoading, isLoadingError, error, refetch } = useOvertime(overtimeId?.toString() || "");
   const { mutate: actionMutate, isPending } = useOvertimeAction();
   const { hasPermission } = usePermissions();
 
@@ -117,6 +118,8 @@ export function OvertimeDetailDialog({
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : data ? (
             <div className="grid gap-6 py-4">
               <div className="bg-slate-50 p-4 rounded-lg border flex justify-between items-start">

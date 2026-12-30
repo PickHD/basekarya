@@ -23,9 +23,10 @@ import { Badge } from "@/components/ui/badge";
 import { useProfile } from "@/features/user/hooks/useProfile";
 import { GeneralForm } from "@/features/user/components/GeneralForm";
 import { PasswordForm } from "@/features/user/components/PasswordForm";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function ProfilePage() {
-  const { data: user, isLoading } = useProfile();
+  const { data: user, isLoading, isLoadingError, error, refetch } = useProfile();
 
   const [manualTab, setManualTab] = useState("general");
 
@@ -38,6 +39,8 @@ export default function ProfilePage() {
       </div>
     );
   }
+
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
 
   if (!user) return <div>Failed to load profile.</div>;
 

@@ -22,6 +22,7 @@ import {
 import { Loader2, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { LoadError } from "@/components/shared/LoadError";
 
 function StatusBadge({ status }: { status: string }) {
   return (
@@ -46,7 +47,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function SubscriptionHistoryPage() {
-  const { data, isLoading } = useAllRequests();
+  const { data, isLoading, isLoadingError, error, refetch } = useAllRequests();
   const reviewRequest = useReviewRequest();
 
   const [selectedReq, setSelectedReq] = useState<SubscriptionRequestItem | null>(null);
@@ -83,6 +84,8 @@ export default function SubscriptionHistoryPage() {
       </div>
     );
   }
+
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
 
   return (
     <div className="space-y-6">

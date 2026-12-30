@@ -24,13 +24,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function DepartmentListPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedDept, setSelectedDept] = useState<LookupItem | null>(null);
   const [deptToDelete, setDeptToDelete] = useState<number | null>(null);
 
-  const { data: departments, isLoading } = useDepartments();
+  const { data: departments, isLoading, isLoadingError, error, refetch } = useDepartments();
   const { createMutation, updateMutation, deleteMutation } =
     useDepartmentMutations();
 
@@ -93,6 +94,8 @@ export default function DepartmentListPage() {
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : !departments || departments.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
               <Building className="h-12 w-12 mb-2" />

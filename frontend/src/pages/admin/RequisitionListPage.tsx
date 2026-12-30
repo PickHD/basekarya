@@ -18,6 +18,7 @@ import { useRequisitions } from "@/features/recruitment/hooks/useRequisition";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/config/permissions";
 import { useDebounce } from "@/hooks/useDebounce";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function RequisitionListPage() {
   const { hasPermission } = usePermissions();
@@ -30,7 +31,7 @@ export default function RequisitionListPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedRequisitionId, setSelectedRequisitionId] = useState<number | null>(null);
 
-  const { data, isLoading } = useRequisitions({
+  const { data, isLoading, isLoadingError, error, refetch } = useRequisitions({
     page,
     limit: 10,
     search: debouncedSearch || undefined,
@@ -106,11 +107,15 @@ export default function RequisitionListPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <RequisitionList
-            data={data?.data || []}
-            isLoading={isLoading}
-            onView={(req) => setSelectedRequisitionId(req.id)}
-          />
+          {isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
+          ) : (
+            <RequisitionList
+              data={data?.data || []}
+              isLoading={isLoading}
+              onView={(req) => setSelectedRequisitionId(req.id)}
+            />
+          )}
           {data?.meta && (
             <PaginationControls
               meta={data.meta}

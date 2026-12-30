@@ -2,9 +2,10 @@ import { useDashboardStats } from "@/features/subscription/hooks/useSubscription
 import { Building2, CheckCircle, Clock, DollarSign, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function PlatformAdminDashboard() {
-  const { data, isLoading } = useDashboardStats();
+  const { data, isLoading, isLoadingError, error, refetch } = useDashboardStats();
   const stats = data?.data;
 
   if (isLoading) {
@@ -14,6 +15,8 @@ export default function PlatformAdminDashboard() {
       </div>
     );
   }
+
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
 
   const statCards = [
     {

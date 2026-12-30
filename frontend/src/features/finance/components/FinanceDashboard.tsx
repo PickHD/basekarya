@@ -21,6 +21,7 @@ import {
   Legend,
 } from "chart.js";
 import { Bar, Doughnut } from "react-chartjs-2";
+import { LoadError } from "@/components/shared/LoadError";
 
 ChartJS.register(
   CategoryScale,
@@ -37,7 +38,7 @@ export const FinanceDashboardView = () => {
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
 
-  const { data, isLoading } = useFinanceDashboard(
+  const { data, isLoading, isLoadingError, error, refetch } = useFinanceDashboard(
     startDate || undefined,
     endDate || undefined,
   );
@@ -134,6 +135,8 @@ export const FinanceDashboardView = () => {
       </div>
     );
   }
+
+  if (isLoadingError) return <LoadError error={error} onRetry={refetch} />;
 
   return (
     <div className="space-y-6">

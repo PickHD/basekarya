@@ -21,6 +21,7 @@ import { Loader2, Calendar, MapPin, Clock, FileText } from "lucide-react";
 import { useAttendanceHistory } from "@/features/attendance/hooks/useAttendance";
 import type { AttendanceLog } from "@/features/attendance/types";
 import { PaginationControls } from "@/components/shared/PaginationControls";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function AttendanceHistoryPage() {
   const now = new Date();
@@ -33,6 +34,9 @@ export default function AttendanceHistoryPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isLoadingError,
+    error,
+    refetch,
   } = useAttendanceHistory(parseInt(month), parseInt(year));
 
   const allLogs = response?.pages.flatMap((page) => page.data) || [];
@@ -132,6 +136,8 @@ export default function AttendanceHistoryPage() {
             <div className="flex justify-center py-10">
               <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : allLogs.length > 0 ? (
             <>
               <div className="hidden md:block rounded-md border">

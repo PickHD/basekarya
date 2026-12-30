@@ -26,13 +26,14 @@ import { PERMISSIONS } from "@/config/permissions";
 import { useLoans, useExportLoans } from "@/features/loan/hooks/useLoan";
 import { LoanDetailDialog } from "./LoanDetailDialog";
 import { LoanFormDialog } from "./LoanCreateDialog";
+import { LoadError } from "@/components/shared/LoadError";
 
 export const LoanList = () => {
   const { hasPermission } = usePermissions();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
 
-  const { data, isLoading } = useLoans({
+  const { data, isLoading, isLoadingError, error, refetch } = useLoans({
     page: page,
     limit: 10,
     status: statusFilter,
@@ -140,6 +141,8 @@ export const LoanList = () => {
             <div className="flex justify-center py-10">
               <Loader2 className="animate-spin h-8 w-8 text-blue-600" />
             </div>
+          ) : isLoadingError ? (
+            <LoadError error={error} onRetry={refetch} />
           ) : (
             <>
               <div className="hidden md:block rounded-md border">

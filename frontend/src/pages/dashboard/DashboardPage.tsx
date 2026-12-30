@@ -31,6 +31,7 @@ import { getGreetingWithName } from "@/lib/greeting";
 import { AlertCircle, Crown } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
+import { LoadError } from "@/components/shared/LoadError";
 
 export default function DashboardPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -44,8 +45,13 @@ export default function DashboardPage() {
   const [attendanceType, setAttendanceType] = useState<
     "check-in" | "check-out"
   >("check-in");
-  const { data: attendanceToday, isLoading: isLoadingAttendance } =
-    useTodayAttendance();
+  const {
+    data: attendanceToday,
+    isLoading: isLoadingAttendance,
+    isLoadingError,
+    error,
+    refetch,
+  } = useTodayAttendance();
 
   const handleClockInClick = () => {
     if (!attendanceToday) return;
@@ -180,42 +186,48 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center py-10 space-y-6">
-            <div className="flex flex-col items-center space-y-2">
-              <span className="text-sm text-muted-foreground uppercase tracking-wider font-semibold">
-                Current Status
-              </span>
-              {isLoadingAttendance ? (
-                <div className="h-6 w-24 bg-muted animate-pulse rounded" />
-              ) : (
-                <Badge
-                  variant="outline"
-                  className={`text-lg px-4 py-1
-                            ${
-                              attendanceToday?.status === "ABSENT"
-                                ? "bg-muted text-muted-foreground"
-                                : attendanceToday?.status === "LATE"
-                                ? "bg-destructive/10 text-destructive border-destructive/30"
-                                : "bg-emerald-500/10 text-emerald-700 border-emerald-500/30"
-                            }
-                        `}
-                >
-                  {attendanceToday?.status || "LOADING..."}
-                </Badge>
-              )}
-            </div>
+            {isLoadingError ? (
+              <LoadError error={error} onRetry={refetch} />
+            ) : (
+              <>
+                <div className="flex flex-col items-center space-y-2">
+                  <span className="text-sm text-muted-foreground uppercase tracking-wider font-semibold">
+                    Current Status
+                  </span>
+                  {isLoadingAttendance ? (
+                    <div className="h-6 w-24 bg-muted animate-pulse rounded" />
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className={`text-lg px-4 py-1
+                                ${
+                                  attendanceToday?.status === "ABSENT"
+                                    ? "bg-muted text-muted-foreground"
+                                    : attendanceToday?.status === "LATE"
+                                    ? "bg-destructive/10 text-destructive border-destructive/30"
+                                    : "bg-emerald-500/10 text-emerald-700 border-emerald-500/30"
+                                }
+                            `}
+                    >
+                      {attendanceToday?.status || "LOADING..."}
+                    </Badge>
+                  )}
+                </div>
 
-            <div className="relative group">
-              <Button
-                size="lg"
-                disabled={
-                  isLoadingAttendance || attendanceToday?.type === "COMPLETED"
-                }
-                className="relative w-48 h-48 rounded-full flex flex-col items-center justify-center gap-2 bg-card hover:bg-muted border-4 border-primary/20 text-foreground shadow-xl transition-all active:scale-95 disabled:opacity-80 disabled:cursor-not-allowed"
-                onClick={handleClockInClick}
-              >
-                {renderButtonContent()}
-              </Button>
-            </div>
+                <div className="relative group">
+                  <Button
+                    size="lg"
+                    disabled={
+                      isLoadingAttendance || attendanceToday?.type === "COMPLETED"
+                    }
+                    className="relative w-48 h-48 rounded-full flex flex-col items-center justify-center gap-2 bg-card hover:bg-muted border-4 border-primary/20 text-foreground shadow-xl transition-all active:scale-95 disabled:opacity-80 disabled:cursor-not-allowed"
+                    onClick={handleClockInClick}
+                  >
+                    {renderButtonContent()}
+                  </Button>
+                </div>
+              </>
+            )}
 
             {attendanceToday?.check_in_time && (
               <p className="text-sm text-muted-foreground mt-4 font-mono">

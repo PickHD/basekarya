@@ -13,6 +13,7 @@ import { Loader2, Mail, CheckCircle2, Circle, User, Pencil } from "lucide-react"
 import { useOnboardingWorkflowDetail, useCompleteTask } from "@/features/onboarding/hooks/useOnboarding";
 import { ManageTasksDialog } from "@/features/onboarding/components/ManageTasksDialog";
 import type { OnboardingTask } from "@/features/onboarding/types";
+import { LoadError } from "@/components/shared/LoadError";
 
 interface Props {
   open: boolean;
@@ -83,7 +84,7 @@ function TaskList({ tasks, canComplete, completing, handleComplete }: { tasks: O
 }
 
 export function OnboardingDetailDialog({ open, onOpenChange, workflowId, canComplete }: Props) {
-  const { data: workflow, isLoading } = useOnboardingWorkflowDetail(workflowId);
+  const { data: workflow, isLoading, isLoadingError, error, refetch } = useOnboardingWorkflowDetail(workflowId);
   const { mutate: completeTask } = useCompleteTask();
   const [completing, setCompleting] = useState<number | null>(null);
   const [manageTasksOpen, setManageTasksOpen] = useState(false);
@@ -107,7 +108,9 @@ export function OnboardingDetailDialog({ open, onOpenChange, workflowId, canComp
           <DialogTitle>Onboarding Workflow</DialogTitle>
         </DialogHeader>
 
-        {isLoading || !workflow ? (
+        {isLoadingError ? (
+          <LoadError error={error} onRetry={refetch} />
+        ) : isLoading || !workflow ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
           </div>
