@@ -9,7 +9,7 @@ import (
 )
 
 type Service interface {
-	CalculateAll(ctx context.Context, grossMonthlyIncome float64) ([]BPJSComponent, error)
+	CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]BPJSComponent, error)
 	Create(ctx context.Context, req *BPJSRateConfigRequest) error
 	GetByID(ctx context.Context, id uint) (*BPJSRateConfig, error)
 	Update(ctx context.Context, id uint, req *BPJSRateConfigRequest) error
@@ -21,10 +21,13 @@ type service struct{ repo Repository }
 
 func NewService(repo Repository) Service { return &service{repo} }
 
-func (s *service) CalculateAll(ctx context.Context, grossMonthlyIncome float64) ([]BPJSComponent, error) {
-	configs, err := s.repo.FindAllActive(ctx, time.Now())
+func (s *service) CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]BPJSComponent, error) {
+	configs, err := s.repo.FindAllActive(ctx, effectiveDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get BPJS configs: %w", err)
+	}
+	if len(configs) == 0 {
+		return nil, fmt.Errorf("no BPJS rates found for %s", effectiveDate.Format(time.DateOnly))
 	}
 
 	seen := make(map[string]bool)
@@ -41,9 +44,9 @@ func (s *service) CalculateAll(ctx context.Context, grossMonthlyIncome float64) 
 		if !cfg.IsActive {
 			continue
 		}
-		effectiveSalary := grossMonthlyIncome
+		effectiveSalary := monthlySalary
 		if cfg.MaxSalaryCap != nil && *cfg.MaxSalaryCap > 0 {
-			effectiveSalary = math.Min(grossMonthlyIncome, *cfg.MaxSalaryCap)
+			effectiveSalary = math.Min(monthlySalary, *cfg.MaxSalaryCap)
 		}
 		employeeAmount := math.Round(effectiveSalary * cfg.EmployeeRate)
 		employerAmount := math.Round(effectiveSalary * cfg.EmployerRate)
@@ -80,8 +83,8 @@ func (s *service) Create(ctx context.Context, req *BPJSRateConfigRequest) error 
 	companyID := utils.GetCompanyIDFromCtx(ctx)
 	cfg := &BPJSRateConfig{
 		Type:              req.Type,
-		EmployeeRate:      req.EmployeeRate,
-		EmployerRate:      req.EmployerRate,
+		EmployeeRate:      *req.EmployeeRate,
+		EmployerRate:      *req.EmployerRate,
 		MaxSalaryCap:      req.MaxSalaryCap,
 		IndustryRiskLevel: req.IndustryRiskLevel,
 		IsActive:          req.IsActive,
@@ -110,8 +113,8 @@ func (s *service) Update(ctx context.Context, id uint, req *BPJSRateConfigReques
 		return err
 	}
 	cfg.Type = req.Type
-	cfg.EmployeeRate = req.EmployeeRate
-	cfg.EmployerRate = req.EmployerRate
+	cfg.EmployeeRate = *req.EmployeeRate
+	cfg.EmployerRate = *req.EmployerRate
 	cfg.MaxSalaryCap = req.MaxSalaryCap
 	cfg.IndustryRiskLevel = req.IndustryRiskLevel
 	cfg.IsActive = req.IsActive

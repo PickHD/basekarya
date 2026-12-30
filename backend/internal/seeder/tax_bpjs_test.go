@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"basekarya-backend/internal/modules/bpjs"
 	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/internal/testutil"
 	"basekarya-backend/pkg/constants"
@@ -144,4 +145,98 @@ func TestSeedTERBrackets_BackdatesRowsFromEarlierSeed(t *testing.T) {
 	require.NoError(t, db.DB.First(&got, edited.ID).Error)
 	assert.Equal(t, "2026-01-01", got.EffectiveFrom.Format(time.DateOnly), "a rate changed by an admin is left alone")
 	assert.Equal(t, 0.0060, got.Rate)
+}
+
+func employeeContributions(t *testing.T, db *testutil.TestDB, salary float64, day time.Time) map[string]float64 {
+	t.Helper()
+	svc := bpjs.NewService(bpjs.NewRepository(db.DB))
+	components, err := svc.CalculateAll(testutil.CtxWithTenant(1, 1, false), salary, day)
+	require.NoError(t, err)
+	amounts := map[string]float64{}
+	for _, c := range components {
+		if !c.IsEmployerBorne {
+			amounts[c.Type] = c.EmployeeAmount
+		}
+	}
+	return amounts
+}
+
+// The JP wage cap changes every March, as announced by BPJS Ketenagakerjaan.
+func TestSeedBPJSRateConfigs_JPUsesCapOfPeriod(t *testing.T) {
+	db := testutil.NewTestDB(&bpjs.BPJSRateConfig{})
+	require.NoError(t, seedBPJSRateConfigs(db.DB))
+
+	tests := []struct {
+		year   int
+		month  time.Month
+		wantJP float64
+	}{
+		{2024, time.January, 95_596},
+		{2024, time.February, 95_596},
+		{2024, time.March, 100_423},
+		{2025, time.February, 100_423},
+		{2025, time.March, 105_474},
+		{2026, time.February, 105_474},
+		{2026, time.March, 110_863},
+		{2026, time.December, 110_863},
+	}
+	for _, tt := range tests {
+		lastDay := time.Date(tt.year, tt.month+1, 0, 0, 0, 0, 0, time.UTC)
+		got := employeeContributions(t, db, 20_000_000, lastDay)
+		assert.Equal(t, map[string]float64{"KESEHATAN": 120_000, "JHT": 400_000, "JP": tt.wantJP}, got, lastDay.Format(time.DateOnly))
+	}
+	assert.Equal(t, float64(50_000), employeeContributions(t, db, 5_000_000, time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))["JP"])
+}
+
+func TestSeedBPJSRateConfigs_RerunAddsNothing(t *testing.T) {
+	db := testutil.NewTestDB(&bpjs.BPJSRateConfig{})
+	require.NoError(t, seedBPJSRateConfigs(db.DB))
+	require.NoError(t, seedBPJSRateConfigs(db.DB))
+
+	var count int64
+	require.NoError(t, db.DB.Model(&bpjs.BPJSRateConfig{}).Count(&count).Error)
+	assert.EqualValues(t, 8, count)
+}
+
+func TestSeedBPJSRateConfigs_UpgradesRowsFromEarlierSeed(t *testing.T) {
+	db := testutil.NewTestDB(&bpjs.BPJSRateConfig{})
+	oldDate := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	healthCap := 12000000.0
+	for _, c := range []bpjs.BPJSRateConfig{
+		{Type: "KESEHATAN", EmployeeRate: 0.01, EmployerRate: 0.04, MaxSalaryCap: &healthCap, IsActive: true, EffectiveFrom: oldDate},
+		{Type: "JHT", EmployeeRate: 0.02, EmployerRate: 0.037, IsActive: true, EffectiveFrom: oldDate},
+		{Type: "JKK", EmployerRate: 0.0054, IsActive: true, EffectiveFrom: oldDate},
+		{Type: "JKM", EmployerRate: 0.003, IsActive: true, EffectiveFrom: oldDate},
+		{Type: "JP", EmployeeRate: 0.01, EmployerRate: 0.02, IsActive: true, EffectiveFrom: oldDate},
+	} {
+		require.NoError(t, db.DB.Create(&c).Error)
+	}
+
+	require.NoError(t, seedBPJSRateConfigs(db.DB))
+
+	var count int64
+	require.NoError(t, db.DB.Model(&bpjs.BPJSRateConfig{}).Count(&count).Error)
+	assert.EqualValues(t, 8, count)
+	want := map[string]float64{"KESEHATAN": 120_000, "JHT": 400_000, "JP": 105_474}
+	assert.Equal(t, want, employeeContributions(t, db, 20_000_000, time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)))
+	assert.Equal(t, want, employeeContributions(t, db, 20_000_000, time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)))
+}
+
+func TestSeedBPJSRateConfigs_LeavesCompanyOverrideAlone(t *testing.T) {
+	db := testutil.NewTestDB(&bpjs.BPJSRateConfig{})
+	companyID := uint(1)
+	override := &bpjs.BPJSRateConfig{
+		CompanyID: &companyID, Type: "JKK", EmployerRate: 0.0174, IsActive: true,
+		EffectiveFrom: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+	require.NoError(t, db.DB.Create(override).Error)
+
+	require.NoError(t, seedBPJSRateConfigs(db.DB))
+
+	var got bpjs.BPJSRateConfig
+	require.NoError(t, db.DB.First(&got, override.ID).Error)
+	assert.Equal(t, 0.0174, got.EmployerRate)
+	var globals int64
+	require.NoError(t, db.DB.Model(&bpjs.BPJSRateConfig{}).Where("type = 'JKK' AND company_id IS NULL").Count(&globals).Error)
+	assert.EqualValues(t, 1, globals)
 }

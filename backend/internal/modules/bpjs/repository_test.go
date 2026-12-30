@@ -83,6 +83,71 @@ func TestRepository_FindAllActive(t *testing.T) {
 	assert.Len(t, configs, 3)
 }
 
+func TestRepository_FindAllActive_ByCalendarDay(t *testing.T) {
+	db := setupBPJSTestDB(t)
+	defer db.Close()
+	repo := NewRepository(db.DB)
+
+	until := time.Date(2026, 2, 28, 0, 0, 0, 0, time.UTC)
+	db.DB.Create(&BPJSRateConfig{Type: "JP", MaxSalaryCap: float64Ptr(1), IsActive: true, EffectiveFrom: time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC), EffectiveUntil: &until})
+	db.DB.Create(&BPJSRateConfig{Type: "JP", MaxSalaryCap: float64Ptr(2), IsActive: true, EffectiveFrom: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)})
+
+	tests := []struct {
+		day     time.Time
+		wantCap float64
+	}{
+		{time.Date(2026, 2, 28, 7, 0, 0, 0, time.UTC), 1},
+		{time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 2},
+	}
+	for _, tt := range tests {
+		all, err := repo.FindAllActive(context.Background(), tt.day)
+		assert.NoError(t, err)
+		if assert.Len(t, all, 1, tt.day.String()) {
+			assert.Equal(t, tt.wantCap, *all[0].MaxSalaryCap)
+		}
+		byType, err := repo.FindActiveByType(context.Background(), "JP", tt.day)
+		assert.NoError(t, err)
+		if assert.Len(t, byType, 1, tt.day.String()) {
+			assert.Equal(t, tt.wantCap, *byType[0].MaxSalaryCap)
+		}
+	}
+}
+
+// Callers keep the last row of each type.
+func TestRepository_NewestVersionThenCompanyOverrideComeLast(t *testing.T) {
+	db := setupBPJSTestDB(t)
+	defer db.Close()
+	repo := NewRepository(db.DB)
+	companyID := uint(1)
+	ctx := testutil.CtxWithTenant(companyID, 1, false)
+
+	create := func(rate float64, from time.Time, company *uint) {
+		db.DB.Create(&BPJSRateConfig{Type: "JP", EmployerRate: rate, IsActive: true, EffectiveFrom: from, CompanyID: company})
+	}
+	create(0.3, time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), &companyID)
+	create(0.2, time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), nil)
+	create(0.1, time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC), nil)
+
+	rates := func(configs []BPJSRateConfig) (got []float64) {
+		for _, c := range configs {
+			got = append(got, c.EmployerRate)
+		}
+		return got
+	}
+	day := time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC)
+	want := []float64{0.1, 0.2, 0.3}
+
+	all, err := repo.FindAllActive(ctx, day)
+	assert.NoError(t, err)
+	assert.Equal(t, want, rates(all))
+	byType, err := repo.FindActiveByType(ctx, "JP", day)
+	assert.NoError(t, err)
+	assert.Equal(t, want, rates(byType))
+	list, _, err := repo.List(ctx, BPJSRateConfigFilter{Page: 1, Limit: 10})
+	assert.NoError(t, err)
+	assert.Equal(t, want, rates(list))
+}
+
 func TestRepository_CRUD(t *testing.T) {
 	db := setupBPJSTestDB(t)
 	defer db.Close()

@@ -4,6 +4,7 @@ export interface PayrollDetail {
   title: string;
   type: "ALLOWANCE" | "DEDUCTION";
   amount: number;
+  is_employer_borne: boolean;
 }
 
 export interface Payroll {

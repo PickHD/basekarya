@@ -53,5 +53,5 @@ type TaxProvider interface {
 }
 
 type BPJSProvider interface {
-	CalculateAll(ctx context.Context, grossMonthlyIncome float64) ([]bpjs.BPJSComponent, error)
+	CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]bpjs.BPJSComponent, error)
 }

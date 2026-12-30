@@ -3,10 +3,13 @@ package bpjs
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )
+
+var testPeriod = time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
 
 func TestCalculateAll(t *testing.T) {
 	repo := new(mockRepo)
@@ -22,9 +25,9 @@ func TestCalculateAll(t *testing.T) {
 		{Type: "JP", EmployeeRate: 0.01, EmployerRate: 0.02, IsActive: true},
 	}
 
-	repo.On("FindAllActive", ctx, mock.Anything).Return(configs, nil)
+	repo.On("FindAllActive", ctx, testPeriod).Return(configs, nil)
 
-	components, err := svc.CalculateAll(ctx, 10000000)
+	components, err := svc.CalculateAll(ctx, 10000000, testPeriod)
 	assert.NoError(t, err)
 	assert.Len(t, components, 8)
 
@@ -54,18 +57,18 @@ func TestCalculateAll_WithCap(t *testing.T) {
 	}
 
 	t.Run("salary above cap", func(t *testing.T) {
-		repo.On("FindAllActive", ctx, mock.Anything).Return(configs, nil).Once()
+		repo.On("FindAllActive", ctx, testPeriod).Return(configs, nil).Once()
 
-		components, err := svc.CalculateAll(ctx, 20000000)
+		components, err := svc.CalculateAll(ctx, 20000000, testPeriod)
 		assert.NoError(t, err)
 		assert.Len(t, components, 2)
 		assert.Equal(t, float64(120000), components[0].EmployeeAmount)
 	})
 
 	t.Run("salary below cap", func(t *testing.T) {
-		repo.On("FindAllActive", ctx, mock.Anything).Return(configs, nil).Once()
+		repo.On("FindAllActive", ctx, testPeriod).Return(configs, nil).Once()
 
-		components, err := svc.CalculateAll(ctx, 5000000)
+		components, err := svc.CalculateAll(ctx, 5000000, testPeriod)
 		assert.NoError(t, err)
 		assert.Len(t, components, 2)
 		assert.Equal(t, float64(50000), components[0].EmployeeAmount)
@@ -79,13 +82,27 @@ func TestCalculateAll_NoConfig(t *testing.T) {
 	svc := NewService(repo)
 	ctx := context.Background()
 
-	repo.On("FindAllActive", ctx, mock.Anything).Return([]BPJSRateConfig{}, nil)
+	repo.On("FindAllActive", ctx, testPeriod).Return([]BPJSRateConfig{}, nil)
 
-	components, err := svc.CalculateAll(ctx, 10000000)
-	assert.NoError(t, err)
-	assert.Len(t, components, 0)
+	components, err := svc.CalculateAll(ctx, 10000000, testPeriod)
+	assert.ErrorContains(t, err, "no BPJS rates found for 2025-12-31")
+	assert.Nil(t, components)
 
 	repo.AssertExpectations(t)
+}
+
+func TestBPJSComponent_TaxableAmount(t *testing.T) {
+	// PMK 168/2023: employer-paid work accident, death and health premiums are
+	// income (article 5), employer-paid old-age and pension contributions are not
+	// (article 7).
+	taxable := map[string]float64{"KESEHATAN": 100, "JKK": 100, "JKM": 100, "JHT": 0, "JP": 0}
+	for typ, want := range taxable {
+		employer := BPJSComponent{Type: typ, EmployerAmount: 100, IsEmployerBorne: true}
+		assert.Equal(t, want, employer.TaxableAmount(), "employer %s", typ)
+
+		employee := BPJSComponent{Type: typ, EmployeeAmount: 100}
+		assert.Zero(t, employee.TaxableAmount(), "employee %s", typ)
+	}
 }
 
 func TestCalculateAll_InactiveConfig(t *testing.T) {
@@ -97,9 +114,9 @@ func TestCalculateAll_InactiveConfig(t *testing.T) {
 		{Type: "KESEHATAN", EmployeeRate: 0.01, EmployerRate: 0.04, IsActive: false},
 	}
 
-	repo.On("FindAllActive", ctx, mock.Anything).Return(configs, nil)
+	repo.On("FindAllActive", ctx, testPeriod).Return(configs, nil)
 
-	components, err := svc.CalculateAll(ctx, 10000000)
+	components, err := svc.CalculateAll(ctx, 10000000, testPeriod)
 	assert.NoError(t, err)
 	assert.Len(t, components, 0)
 
@@ -113,8 +130,8 @@ func TestService_CRUD(t *testing.T) {
 
 	req := &BPJSRateConfigRequest{
 		Type:          "JHT",
-		EmployeeRate:  0.02,
-		EmployerRate:  0.037,
+		EmployeeRate:  float64Ptr(0.02),
+		EmployerRate:  float64Ptr(0.037),
 		IsActive:      true,
 		EffectiveFrom: "2026-01-01",
 	}
