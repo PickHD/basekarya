@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { AssignPermissionsPayload, RolesResponse, Role, PermissionsResponse } from "@/features/role/types";
 
@@ -26,7 +27,7 @@ export function useCreateRole() {
       toast.success("Role Created");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to create role");
+      toast.error(getErrorMessage(error, "Gagal membuat role"));
     },
   });
 }
@@ -77,7 +78,7 @@ export function useAssignPermissions() {
       toast.success("Permissions Updated");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to update permissions");
+      toast.error(getErrorMessage(error, "Gagal mengubah hak akses"));
     },
   });
 }

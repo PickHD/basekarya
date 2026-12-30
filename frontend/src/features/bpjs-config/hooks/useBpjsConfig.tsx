@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { BPJSRateConfig, BPJSRateConfigPayload } from "../types";
 import type { ApiResponse } from "@/types/api";
 
@@ -26,8 +27,7 @@ export function useBpjsConfigMutations() {
       queryClient.invalidateQueries({ queryKey: ["bpjs-configs"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to create BPJS config";
-      toast.error("Create Failed", { description: msg });
+      toast.error("Gagal menyimpan", { description: getErrorMessage(error, "Gagal membuat tarif BPJS") });
     },
   });
 
@@ -40,8 +40,7 @@ export function useBpjsConfigMutations() {
       queryClient.invalidateQueries({ queryKey: ["bpjs-configs"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to update BPJS config";
-      toast.error("Update Failed", { description: msg });
+      toast.error("Gagal menyimpan", { description: getErrorMessage(error, "Gagal mengubah tarif BPJS") });
     },
   });
 
@@ -54,8 +53,7 @@ export function useBpjsConfigMutations() {
       queryClient.invalidateQueries({ queryKey: ["bpjs-configs"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to delete BPJS config";
-      toast.error("Delete Failed", { description: msg });
+      toast.error("Gagal menghapus", { description: getErrorMessage(error, "Gagal menghapus tarif BPJS") });
     },
   });
 

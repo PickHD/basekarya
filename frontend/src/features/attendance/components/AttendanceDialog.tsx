@@ -161,7 +161,7 @@ export function AttendanceDialog({
 
   const fallbackToIpAndMap = useCallback(async () => {
     try {
-      toast.info("GPS failed. Please mark your location on the map.");
+      toast.info("GPS gagal. Tandai lokasi Anda di peta.");
       const res = await fetch("https://ipapi.co/json/");
       const data = await res.json();
 
@@ -172,7 +172,7 @@ export function AttendanceDialog({
     } catch (e) {
       console.error(e);
       toast.error(
-        "Failed to load map. Please ensure you have a stable internet connection.",
+        "Peta gagal dimuat. Periksa koneksi internet Anda.",
       );
     } finally {
       setIsLoadingLocation(false);

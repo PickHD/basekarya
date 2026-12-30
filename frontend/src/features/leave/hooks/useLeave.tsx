@@ -6,6 +6,7 @@ import type {
   UseLeavesParams,
 } from "@/features/leave/types";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -38,7 +39,7 @@ export const useApplyLeave = () => {
       toast.success("Pengajuan cuti berhasil dikirim!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data.message || "Gagal Mengajukan cuti");
+      toast.error(getErrorMessage(error, "Gagal mengajukan cuti"));
     },
   });
 };
@@ -70,9 +71,7 @@ export const useLeaveAction = () => {
       );
     },
     onError: (error: any) => {
-      const errMsg =
-        error.response?.data?.error || "Terjadi kesalahan saat memproses aksi";
-      toast.error(errMsg);
+      toast.error(getErrorMessage(error, "Gagal memproses aksi"));
     },
   });
 };
@@ -117,8 +116,8 @@ export const useExportLeaves = () => {
       link.click();
       link.parentNode?.removeChild(link);
     },
-    onError: () => {
-      toast.error("Gagal mengunduh data");
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     },
   });
 };

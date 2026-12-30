@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { TERBracket, TERBracketPayload, PTKPConfig, PTKPConfigPayload } from "../types";
 import type { ApiResponse } from "@/types/api";
 
@@ -29,8 +30,7 @@ export function useTerBracketMutations() {
       queryClient.invalidateQueries({ queryKey: ["ter-brackets"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to create TER bracket";
-      toast.error("Create Failed", { description: msg });
+      toast.error("Gagal menyimpan", { description: getErrorMessage(error, "Gagal membuat tarif TER") });
     },
   });
 
@@ -43,8 +43,7 @@ export function useTerBracketMutations() {
       queryClient.invalidateQueries({ queryKey: ["ter-brackets"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to update TER bracket";
-      toast.error("Update Failed", { description: msg });
+      toast.error("Gagal menyimpan", { description: getErrorMessage(error, "Gagal mengubah tarif TER") });
     },
   });
 
@@ -57,8 +56,7 @@ export function useTerBracketMutations() {
       queryClient.invalidateQueries({ queryKey: ["ter-brackets"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to delete TER bracket";
-      toast.error("Delete Failed", { description: msg });
+      toast.error("Gagal menghapus", { description: getErrorMessage(error, "Gagal menghapus tarif TER") });
     },
   });
 
@@ -89,8 +87,7 @@ export function usePtkpConfigMutations() {
       queryClient.invalidateQueries({ queryKey: ["ptkp-configs"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to create PTKP config";
-      toast.error("Create Failed", { description: msg });
+      toast.error("Gagal menyimpan", { description: getErrorMessage(error, "Gagal membuat PTKP") });
     },
   });
 
@@ -103,8 +100,7 @@ export function usePtkpConfigMutations() {
       queryClient.invalidateQueries({ queryKey: ["ptkp-configs"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to update PTKP config";
-      toast.error("Update Failed", { description: msg });
+      toast.error("Gagal menyimpan", { description: getErrorMessage(error, "Gagal mengubah PTKP") });
     },
   });
 
@@ -117,8 +113,7 @@ export function usePtkpConfigMutations() {
       queryClient.invalidateQueries({ queryKey: ["ptkp-configs"], type: "active" });
     },
     onError: (error: any) => {
-      const msg = error?.response?.data?.error?.message || error?.response?.data?.message || "Failed to delete PTKP config";
-      toast.error("Delete Failed", { description: msg });
+      toast.error("Gagal menghapus", { description: getErrorMessage(error, "Gagal menghapus PTKP") });
     },
   });
 

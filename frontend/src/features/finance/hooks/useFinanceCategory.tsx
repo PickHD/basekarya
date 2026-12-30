@@ -1,4 +1,5 @@
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { FinanceCategory, CategoryPayload } from "@/features/finance/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -29,7 +30,7 @@ export const useCreateFinanceCategory = () => {
       toast.success("Kategori berhasil ditambahkan!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal menambahkan kategori");
+      toast.error(getErrorMessage(error, "Gagal menambahkan kategori"));
     },
   });
 };
@@ -47,7 +48,7 @@ export const useUpdateFinanceCategory = () => {
       toast.success("Kategori berhasil diperbarui!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal memperbarui kategori");
+      toast.error(getErrorMessage(error, "Gagal memperbarui kategori"));
     },
   });
 };
@@ -65,7 +66,7 @@ export const useDeleteFinanceCategory = () => {
       toast.success("Kategori berhasil dihapus!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal menghapus kategori");
+      toast.error(getErrorMessage(error, "Gagal menghapus kategori"));
     },
   });
 };

@@ -32,10 +32,10 @@ import { useCreateRequisition } from "../hooks/useRequisition";
 import { useDepartments } from "@/features/admin/hooks/useMasterData";
 
 const schema = z.object({
-  department_id: z.string().min(1, "Department is required"),
-  title: z.string().min(3, "Title must be at least 3 characters"),
+  department_id: z.string().min(1, "Departemen wajib dipilih"),
+  title: z.string().min(3, "Judul minimal 3 karakter"),
   description: z.string().optional(),
-  quantity: z.coerce.number().min(1, "Quantity must be at least 1"),
+  quantity: z.coerce.number().min(1, "Jumlah minimal 1"),
   employment_type: z.enum(["PKWT", "PKWTT"]),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
   target_date: z.string().optional(),

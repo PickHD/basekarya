@@ -100,7 +100,7 @@ describe("EmployeeFormDialog join date", () => {
     fireEvent.change(screen.getByLabelText("Last Working Date"), { target: { value: "2026-08-09" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    expect(await screen.findByText("Last working date is before the join date")).toBeInTheDocument();
+    expect(await screen.findByText("Tanggal terakhir bekerja tidak boleh sebelum tanggal bergabung")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

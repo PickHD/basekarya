@@ -35,10 +35,10 @@ import { toast } from "sonner";
 
 const leaveApplySchema = z
   .object({
-    leave_type_id: z.string().min(1, "leave type id required"),
-    start_date: z.string().min(1, "start date required"),
-    end_date: z.string().min(1, "end date required"),
-    reason: z.string().min(5, "reason required"),
+    leave_type_id: z.string().min(1, "Jenis cuti wajib dipilih"),
+    start_date: z.string().min(1, "Tanggal mulai wajib diisi"),
+    end_date: z.string().min(1, "Tanggal selesai wajib diisi"),
+    reason: z.string().min(5, "Alasan minimal 5 karakter"),
     attachment_base64: z.string().optional(),
   })
   .refine(

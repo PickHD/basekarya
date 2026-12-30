@@ -25,17 +25,17 @@ import type { DecodedToken } from "../types";
 
 const formSchema = z.object({
   username: z.string().min(1, {
-    message: "Username is required",
+    message: "Username wajib diisi",
   }),
   password: z.string().min(1, {
-    message: "Password is required.",
+    message: "Password wajib diisi",
   }),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 export function LoginForm() {
-  const { mutate: login, isPending, error } = useLogin();
+  const { mutate: login, isPending } = useLogin();
   const navigate = useNavigate();
 
   const handleRedirect = useCallback(
@@ -98,14 +98,8 @@ export function LoginForm() {
 
           handleRedirect(token);
         } else {
-          toast.error("Login gagal", { description: "No token received" });
+          toast.error("Login gagal", { description: "Terjadi gangguan di server. Coba lagi nanti." });
         }
-      },
-      onError: (err: any) => {
-        const msg = err.response?.data?.message || "Login Gagal";
-        toast.error("Login gagal", {
-          description: msg,
-        });
       },
     });
   }
@@ -153,12 +147,6 @@ export function LoginForm() {
               </FormItem>
             )}
           />
-
-          {error && (
-            <div className="text-red-500 text-sm font-medium">
-              {(error as any).response?.data?.message || "Something when wrong"}
-            </div>
-          )}
         </div>
         <Button
           type="submit"

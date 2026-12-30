@@ -24,13 +24,13 @@ import { useUpdateWorkflowTasks } from "@/features/onboarding/hooks/useOnboardin
 import type { OnboardingTask } from "@/features/onboarding/types";
 
 const itemSchema = z.object({
-  task_name: z.string().min(2, "Task name required"),
+  task_name: z.string().min(2, "Nama tugas wajib diisi"),
   description: z.string().optional().default(""),
   sort_order: z.coerce.number().default(0),
 });
 
 const schema = z.object({
-  tasks: z.array(itemSchema).min(1, "At least one task required"),
+  tasks: z.array(itemSchema).min(1, "Minimal satu tugas"),
 });
 
 type FormValues = z.infer<typeof schema>;

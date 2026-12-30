@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { CreateApplicantPayload, UpdateApplicantStagePayload } from "../types";
 
@@ -42,7 +43,7 @@ export const useAddApplicant = (requisitionId: number) => {
       queryClient.invalidateQueries({ queryKey: ["applicants", "kanban", requisitionId] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to add applicant");
+      toast.error(getErrorMessage(error, "Gagal menambahkan pelamar"));
     },
   });
 };
@@ -65,7 +66,7 @@ export const useUpdateApplicantStage = () => {
       queryClient.invalidateQueries({ queryKey: ["applicants"] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Failed to update stage");
+      toast.error(getErrorMessage(error, "Gagal mengubah tahap"));
     },
   });
 };

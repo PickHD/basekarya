@@ -4,6 +4,7 @@ import type {
   TaxOpeningBalancePayload,
 } from "@/features/payroll/types";
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 
 const URL = "/payrolls/tax-opening-balances";
@@ -35,7 +36,7 @@ export const useSaveTaxOpeningBalance = () => {
       toast.success("Saldo awal PPh 21 disimpan");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal menyimpan saldo awal");
+      toast.error(getErrorMessage(error, "Gagal menyimpan saldo awal"));
     },
   });
 };
@@ -52,7 +53,7 @@ export const useDeleteTaxOpeningBalance = () => {
       toast.success("Saldo awal PPh 21 dihapus");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal menghapus saldo awal");
+      toast.error(getErrorMessage(error, "Gagal menghapus saldo awal"));
     },
   });
 };

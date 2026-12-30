@@ -74,7 +74,7 @@ describe("useLogin", () => {
     result.current.mutate({ username: "", password: "" });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(toast.error).toHaveBeenCalledWith("Validation Failed", {
+    expect(toast.error).toHaveBeenCalledWith("Login gagal", {
       description: "Username is required, Password is required",
     });
   });

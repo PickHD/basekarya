@@ -1,4 +1,5 @@
 import { api } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/errors";
 import type { Meta } from "@/types/api";
 import type {
   FinanceTransaction,
@@ -50,7 +51,7 @@ export const useCreateFinanceTransaction = () => {
       toast.success("Transaksi keuangan berhasil dibuat!");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || "Gagal membuat transaksi keuangan");
+      toast.error(getErrorMessage(error, "Gagal membuat transaksi keuangan"));
     },
   });
 };
@@ -72,8 +73,7 @@ export const useFinanceAction = () => {
       toast.success(`Transaksi berhasil di-${variables.action.toLowerCase()}`);
     },
     onError: (error: any) => {
-      const errMsg = error.response?.data?.error || "Terjadi kesalahan saat memproses aksi";
-      toast.error(errMsg);
+      toast.error(getErrorMessage(error, "Gagal memproses aksi"));
     },
   });
 };
@@ -96,8 +96,8 @@ export const useExportFinanceTransactions = () => {
       link.click();
       link.parentNode?.removeChild(link);
     },
-    onError: () => {
-      toast.error("Gagal mengunduh data");
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Gagal mengunduh data"));
     },
   });
 };
