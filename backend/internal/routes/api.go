@@ -19,6 +19,9 @@ type Router struct {
 
 func newRouter(container *bootstrap.Container) *Router {
 	app := echo.New()
+	// The gateway sets X-Real-IP. It is only trusted from a private address, and
+	// X-Forwarded-For is never used, because the gateway passes on what the client sent.
+	app.IPExtractor = echo.ExtractIPFromRealIPHeader()
 
 	return &Router{
 		container: container,

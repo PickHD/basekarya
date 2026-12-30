@@ -4,7 +4,7 @@ A REST API built with Go following Clean Architecture principles for the Human R
 
 ## Tech Stack
 
-- **Go 1.25.1** - Primary programming language
+- **Go 1.26** - Primary programming language
 - **Echo v4** - High-performance web framework
 - **MySQL 8.0** - Relational database
 - **GORM** - ORM for database operations
