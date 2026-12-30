@@ -1,7 +1,6 @@
 package infrastructure
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"basekarya-backend/internal/config"
@@ -11,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/disintegration/imaging"
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
@@ -117,20 +115,12 @@ func (m *MinioStorageProvider) UploadFileMultipart(ctx context.Context, file *mu
 
 	// Before upload, resize image & turn down the quality image till 75%
 	if strings.HasPrefix(contentType, "image/") {
-		img, err := imaging.Decode(src)
+		buf, err := compressImage(src)
 		if err != nil {
 			return "", err
 		}
 
-		dstImage := imaging.Resize(img, 800, 0, imaging.Lanczos)
-
-		var buf bytes.Buffer
-		err = imaging.Encode(&buf, dstImage, imaging.JPEG, imaging.JPEGQuality(75))
-		if err != nil {
-			return "", err
-		}
-
-		uploadReader = &buf
+		uploadReader = buf
 		uploadSize = int64(buf.Len())
 	}
 
@@ -151,20 +141,12 @@ func (m *MinioStorageProvider) UploadFileByte(ctx context.Context, objectName st
 
 	// Before upload, resize image & turn down the quality image till 75%
 	if strings.HasPrefix(contentType, "image/") {
-		img, err := imaging.Decode(reader)
+		buf, err := compressImage(reader)
 		if err != nil {
 			return "", err
 		}
 
-		dstImage := imaging.Resize(img, 800, 0, imaging.Lanczos)
-
-		var buf bytes.Buffer
-		err = imaging.Encode(&buf, dstImage, imaging.JPEG, imaging.JPEGQuality(75))
-		if err != nil {
-			return "", err
-		}
-
-		uploadReader = &buf
+		uploadReader = buf
 		uploadSize = int64(buf.Len())
 	}
 
