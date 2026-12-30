@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/mock"
 )
 
+var testPeriod = time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
+
 func newMockRepo() *mockRepo {
 	return &mockRepo{}
 }
@@ -46,15 +48,15 @@ func TestCalculateTER_CategoryA_Single(t *testing.T) {
 	ctx := context.Background()
 
 	brackets := stubCategoryABrackets()
-	m.On("FindTERBrackets", ctx, "A", mock.AnythingOfType("time.Time")).Return(brackets, nil)
+	m.On("FindTERBrackets", ctx, "A", testPeriod).Return(brackets, nil)
 
-	result, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0)
+	result, err := svc.CalculateTER(ctx, 12000000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.NoError(t, err)
 	assert.Equal(t, "A", result.TERCategory)
 	assert.Equal(t, "TK/0", result.PTKPCode)
-	assert.Equal(t, float64(10000000), result.GrossMonthly)
+	assert.Equal(t, float64(12000000), result.GrossMonthly)
 	assert.Equal(t, float64(0.01), result.TERRate)
-	assert.Equal(t, float64(100000), result.MonthlyPPh21)
+	assert.Equal(t, float64(120000), result.MonthlyPPh21)
 	m.AssertExpectations(t)
 }
 
@@ -64,25 +66,26 @@ func TestCalculateTER_HighestBracket(t *testing.T) {
 	ctx := context.Background()
 
 	brackets := stubCategoryABrackets()
-	m.On("FindTERBrackets", ctx, "A", mock.AnythingOfType("time.Time")).Return(brackets, nil)
+	m.On("FindTERBrackets", ctx, "A", testPeriod).Return(brackets, nil)
 
-	result, err := svc.CalculateTER(ctx, 200000000, constants.MaritalStatusSingle, 0)
+	result, err := svc.CalculateTER(ctx, 200000000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.NoError(t, err)
 	assert.Equal(t, float64(0.15), result.TERRate)
 	m.AssertExpectations(t)
 }
 
-func TestCalculateTER_ExactBoundary(t *testing.T) {
+func TestCalculateTER_ExactBoundaryUsesLowerBracket(t *testing.T) {
 	m := newMockRepo()
 	svc := NewService(m)
 	ctx := context.Background()
 
 	brackets := stubCategoryABrackets()
-	m.On("FindTERBrackets", ctx, "A", mock.AnythingOfType("time.Time")).Return(brackets, nil)
+	m.On("FindTERBrackets", ctx, "A", testPeriod).Return(brackets, nil)
 
-	result, err := svc.CalculateTER(ctx, 5400000, constants.MaritalStatusSingle, 0)
+	result, err := svc.CalculateTER(ctx, 5400000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.NoError(t, err)
-	assert.Equal(t, float64(0.0025), result.TERRate)
+	assert.Equal(t, float64(0), result.TERRate)
+	assert.Equal(t, float64(0), result.MonthlyPPh21)
 	m.AssertExpectations(t)
 }
 
@@ -92,9 +95,9 @@ func TestCalculateTER_CategoryB(t *testing.T) {
 	ctx := context.Background()
 
 	brackets := stubCategoryBBrackets()
-	m.On("FindTERBrackets", ctx, "B", mock.AnythingOfType("time.Time")).Return(brackets, nil)
+	m.On("FindTERBrackets", ctx, "B", testPeriod).Return(brackets, nil)
 
-	result, err := svc.CalculateTER(ctx, 6200000, constants.MaritalStatusMarried, 1)
+	result, err := svc.CalculateTER(ctx, 7000000, constants.MaritalStatusMarried, 1, testPeriod)
 	assert.NoError(t, err)
 	assert.Equal(t, "B", result.TERCategory)
 	assert.Equal(t, "K/1", result.PTKPCode)
@@ -108,9 +111,9 @@ func TestCalculateTER_CategoryC(t *testing.T) {
 	ctx := context.Background()
 
 	brackets := stubCategoryCBrackets()
-	m.On("FindTERBrackets", ctx, "C", mock.AnythingOfType("time.Time")).Return(brackets, nil)
+	m.On("FindTERBrackets", ctx, "C", testPeriod).Return(brackets, nil)
 
-	result, err := svc.CalculateTER(ctx, 5000000, constants.MaritalStatusMarried, 3)
+	result, err := svc.CalculateTER(ctx, 5000000, constants.MaritalStatusMarried, 3, testPeriod)
 	assert.NoError(t, err)
 	assert.Equal(t, "C", result.TERCategory)
 	assert.Equal(t, "K/3", result.PTKPCode)
@@ -122,9 +125,9 @@ func TestCalculateTER_NoBrackets(t *testing.T) {
 	svc := NewService(m)
 	ctx := context.Background()
 
-	m.On("FindTERBrackets", ctx, "A", mock.AnythingOfType("time.Time")).Return([]TERBracket{}, nil)
+	m.On("FindTERBrackets", ctx, "A", testPeriod).Return([]TERBracket{}, nil)
 
-	_, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0)
+	_, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "no TER brackets found")
 	m.AssertExpectations(t)
@@ -135,9 +138,9 @@ func TestCalculateTER_RepoError(t *testing.T) {
 	svc := NewService(m)
 	ctx := context.Background()
 
-	m.On("FindTERBrackets", ctx, "A", mock.AnythingOfType("time.Time")).Return(nil, errors.New("db error"))
+	m.On("FindTERBrackets", ctx, "A", testPeriod).Return(nil, errors.New("db error"))
 
-	_, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0)
+	_, err := svc.CalculateTER(ctx, 10000000, constants.MaritalStatusSingle, 0, testPeriod)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to find TER brackets")
 	m.AssertExpectations(t)
@@ -196,13 +199,17 @@ func TestFindTERRate(t *testing.T) {
 	}{
 		{0, 0.0},
 		{3000000, 0.0},
-		{5400000, 0.0025},
+		{5400000, 0.0},
+		{5400001, 0.0025},
 		{7000000, 0.0025},
-		{10000000, 0.01},
+		{10000000, 0.0025},
+		{10000001, 0.01},
 		{12000000, 0.01},
-		{15000000, 0.02},
+		{15000000, 0.01},
+		{15000001, 0.02},
 		{50000000, 0.02},
-		{100000000, 0.15},
+		{100000000, 0.02},
+		{100000001, 0.15},
 		{200000000, 0.15},
 	}
 	for _, tt := range tests {
@@ -333,7 +340,7 @@ func TestService_CRUD_TERBracket(t *testing.T) {
 	ctx := context.Background()
 
 	req := &TERBracketRequest{
-		Category: "A", BracketNumber: 1, MinMonthlySalary: 0, Rate: 0.0,
+		Category: "A", BracketNumber: 1, MinMonthlySalary: new(float64), Rate: new(float64),
 		EffectiveFrom: "2026-01-01",
 	}
 	m.On("CreateTERBracket", ctx, mock.AnythingOfType("*tax.TERBracket")).Return(nil)
@@ -363,7 +370,7 @@ func TestService_CRUD_TERBracket_InvalidDate(t *testing.T) {
 	ctx := context.Background()
 
 	req := &TERBracketRequest{
-		Category: "A", BracketNumber: 1, MinMonthlySalary: 0, Rate: 0.0,
+		Category: "A", BracketNumber: 1, MinMonthlySalary: new(float64), Rate: new(float64),
 		EffectiveFrom: "not-a-date",
 	}
 	err := svc.CreateTERBracket(ctx, req)

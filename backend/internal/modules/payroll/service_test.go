@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"basekarya-backend/internal/modules/loan"
+	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/internal/modules/user"
 	"basekarya-backend/internal/testutil"
 	"basekarya-backend/pkg/constants"
@@ -150,6 +151,53 @@ func TestService_GenerateAll(t *testing.T) {
 			}
 		})
 	}
+}
+
+func newTaxedPayrollService(taxP *mockTaxProvider) (Service, *mockRepo) {
+	repo, userP, attend := &mockRepo{}, &mockUserProvider{}, &mockAttendanceProvider{}
+	reimburse, loanP, overtimeP := &mockReimbursementProvider{}, &mockLoanProvider{}, &mockOvertimeProvider{}
+
+	userP.On("FindAllEmployeeActive", mock.Anything).Return([]user.Employee{
+		{ID: 1, UserID: 10, FullName: "Siti", BaseSalary: 10000000, MaritalStatus: constants.MaritalStatusMarried, DependentsCount: 3},
+	}, nil)
+	repo.On("GetExistingEmployeeID", mock.Anything, 2, 2025).Return(map[uint]bool{}, nil)
+	attend.On("GetBulkLateDuration", mock.Anything, 2, 2025).Return(map[uint]int{}, nil)
+	reimburse.On("GetBulkApprovedAmount", mock.Anything, 2, 2025).Return(map[uint]float64{}, nil)
+	loanP.On("GetBulkActiveLoansByEmployeeIds", mock.Anything, mock.Anything).Return(map[uint]loan.Loan{}, nil)
+	overtimeP.On("GetBulkActiveOvertimesByEmployeeIds", mock.Anything, 2, 2025, mock.Anything).Return(map[uint]int{}, nil)
+	repo.On("CreateBulk", mock.Anything, mock.Anything).Return(nil)
+
+	return NewService(repo, userP, reimburse, attend, nil, nil, nil, nil, nil, loanP, overtimeP, taxP, nil), repo
+}
+
+func TestService_GenerateAll_UsesTaxRatesOfPayrollPeriod(t *testing.T) {
+	taxP := &mockTaxProvider{}
+	taxP.On("CalculateTER", mock.Anything, float64(10000000), constants.MaritalStatusMarried, 3, mock.Anything).
+		Return(&tax.PPh21Result{MonthlyPPh21: 150000}, nil)
+	svc, repo := newTaxedPayrollService(taxP)
+
+	_, err := svc.GenerateAll(testutil.CtxWithTenant(1, 1, false), &GenerateRequest{Month: 2, Year: 2025})
+
+	require.NoError(t, err)
+	assert.Equal(t, "2025-02-28", taxP.Calls[0].Arguments.String(4))
+	created := *repo.Calls[len(repo.Calls)-1].Arguments.Get(1).(*[]Payroll)
+	require.Len(t, created, 1)
+	assert.Equal(t, float64(9850000), created[0].NetSalary)
+}
+
+func TestService_GenerateAll_StopsWhenTaxCannotBeCalculated(t *testing.T) {
+	taxP := &mockTaxProvider{}
+	taxP.On("CalculateTER", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(nil, errors.New("no TER brackets found for category C"))
+	svc, repo := newTaxedPayrollService(taxP)
+
+	resp, err := svc.GenerateAll(testutil.CtxWithTenant(1, 1, false), &GenerateRequest{Month: 2, Year: 2025})
+
+	require.Error(t, err)
+	assert.Nil(t, resp)
+	assert.Contains(t, err.Error(), "Siti")
+	assert.Contains(t, err.Error(), "no TER brackets found for category C")
+	repo.AssertNotCalled(t, "CreateBulk", mock.Anything, mock.Anything)
 }
 
 func TestService_GetList(t *testing.T) {

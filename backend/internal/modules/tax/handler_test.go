@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/testutil"
@@ -18,8 +19,8 @@ type mockServiceHandler struct {
 	mock.Mock
 }
 
-func (m *mockServiceHandler) CalculateTER(ctx context.Context, gross float64, ms constants.MaritalStatus, dc int) (*PPh21Result, error) {
-	args := m.Called(ctx, gross, ms, dc)
+func (m *mockServiceHandler) CalculateTER(ctx context.Context, gross float64, ms constants.MaritalStatus, dc int, effectiveDate time.Time) (*PPh21Result, error) {
+	args := m.Called(ctx, gross, ms, dc, effectiveDate)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -126,6 +127,43 @@ func TestHandler_CreateTERBracket(t *testing.T) {
 	rec, err := at.Execute(handler.CreateTERBracket)
 	assert.NoError(t, err)
 	assert.Equal(t, http.StatusCreated, rec.Code)
+}
+
+func TestHandler_CreateTERBracket_Validation(t *testing.T) {
+	tests := []struct {
+		name       string
+		override   map[string]interface{}
+		omit       string
+		wantStatus int
+	}{
+		{name: "zero salary and rate", override: map[string]interface{}{"min_monthly_salary": 0, "rate": 0}, wantStatus: http.StatusCreated},
+		{name: "missing salary", omit: "min_monthly_salary", wantStatus: http.StatusBadRequest},
+		{name: "missing rate", omit: "rate", wantStatus: http.StatusBadRequest},
+		{name: "negative salary", override: map[string]interface{}{"min_monthly_salary": -1}, wantStatus: http.StatusBadRequest},
+		{name: "negative rate", override: map[string]interface{}{"rate": -0.01}, wantStatus: http.StatusBadRequest},
+		{name: "rate above 100%", override: map[string]interface{}{"rate": 1.5}, wantStatus: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := new(mockServiceHandler)
+			svc.On("CreateTERBracket", mock.Anything, mock.Anything).Return(nil)
+			body := map[string]interface{}{
+				"category": "A", "bracket_number": 1, "min_monthly_salary": 5400000,
+				"rate": 0.0025, "effective_from": "2026-01-01",
+			}
+			for k, v := range tt.override {
+				body[k] = v
+			}
+			delete(body, tt.omit)
+
+			at := testutil.NewAPITest(t, http.MethodPost, "/api/v1/admin/tax/ter-brackets", body)
+			at.WithAuthContext(&infrastructure.MyClaims{UserID: 1, CompanyID: 1})
+			rec, err := at.Execute(NewHandler(svc).CreateTERBracket)
+
+			assert.NoError(t, err)
+			assert.Equal(t, tt.wantStatus, rec.Code)
+		})
+	}
 }
 
 func TestHandler_ListPTKPConfigs(t *testing.T) {

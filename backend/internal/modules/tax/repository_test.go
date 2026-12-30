@@ -45,6 +45,31 @@ func TestRepository_FindTERBrackets_Expired(t *testing.T) {
 	assert.Len(t, brackets, 0)
 }
 
+func TestRepository_FindTERBrackets_IncludesLastEffectiveDay(t *testing.T) {
+	db := setupTaxTestDB(t)
+	defer db.Close()
+	repo := NewRepository(db.DB)
+
+	until := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	db.DB.Create(&TERBracket{Category: "A", BracketNumber: 1, EffectiveFrom: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), EffectiveUntil: &until})
+
+	brackets, err := repo.FindTERBrackets(context.Background(), "A", time.Date(2026, 12, 31, 7, 0, 0, 0, time.UTC))
+	assert.NoError(t, err)
+	assert.Len(t, brackets, 1)
+}
+
+func TestRepository_FindTERBrackets_IncludesFirstEffectiveDay(t *testing.T) {
+	db := setupTaxTestDB(t)
+	defer db.Close()
+	repo := NewRepository(db.DB)
+
+	db.DB.Create(&TERBracket{Category: "A", BracketNumber: 1, EffectiveFrom: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+
+	brackets, err := repo.FindTERBrackets(context.Background(), "A", time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	assert.NoError(t, err)
+	assert.Len(t, brackets, 1)
+}
+
 func TestRepository_FindPTKPByYear(t *testing.T) {
 	db := setupTaxTestDB(t)
 	defer db.Close()

@@ -8,6 +8,7 @@ import (
 	"basekarya-backend/internal/modules/user"
 	"basekarya-backend/pkg/constants"
 	"context"
+	"time"
 )
 
 type UserProvider interface {
@@ -48,7 +49,7 @@ type OvertimeProvider interface {
 }
 
 type TaxProvider interface {
-	CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int) (*tax.PPh21Result, error)
+	CalculateTER(ctx context.Context, grossMonthlyIncome float64, maritalStatus constants.MaritalStatus, dependentsCount int, effectiveDate time.Time) (*tax.PPh21Result, error)
 }
 
 type BPJSProvider interface {
