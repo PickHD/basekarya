@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"basekarya-backend/internal/infrastructure"
 	"basekarya-backend/internal/testutil"
@@ -17,8 +18,8 @@ type mockService struct {
 	mock.Mock
 }
 
-func (m *mockService) CalculateAll(ctx context.Context, grossMonthlyIncome float64) ([]BPJSComponent, error) {
-	args := m.Called(ctx, grossMonthlyIncome)
+func (m *mockService) CalculateAll(ctx context.Context, grossMonthlyIncome float64, effectiveDate time.Time) ([]BPJSComponent, error) {
+	args := m.Called(ctx, grossMonthlyIncome, effectiveDate)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -92,4 +93,41 @@ func TestHandler_Create(t *testing.T) {
 	rec, err := at.Execute(handler.Create)
 	assert.NoError(t, err)
 	assert.Equal(t, http.StatusCreated, rec.Code)
+}
+
+func TestHandler_Create_Validation(t *testing.T) {
+	tests := []struct {
+		name       string
+		override   map[string]interface{}
+		omit       string
+		wantStatus int
+	}{
+		{name: "JKK has no employee contribution", override: map[string]interface{}{"type": "JKK", "employee_rate": 0, "employer_rate": 0.0024}, wantStatus: http.StatusCreated},
+		{name: "missing employee rate", omit: "employee_rate", wantStatus: http.StatusBadRequest},
+		{name: "missing employer rate", omit: "employer_rate", wantStatus: http.StatusBadRequest},
+		{name: "negative rate", override: map[string]interface{}{"employee_rate": -0.01}, wantStatus: http.StatusBadRequest},
+		{name: "rate above 100%", override: map[string]interface{}{"employer_rate": 1.5}, wantStatus: http.StatusBadRequest},
+		{name: "negative salary cap", override: map[string]interface{}{"max_salary_cap": -1}, wantStatus: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := new(mockService)
+			svc.On("Create", mock.Anything, mock.Anything).Return(nil)
+			body := map[string]interface{}{
+				"type": "JHT", "employee_rate": 0.02, "employer_rate": 0.037,
+				"is_active": true, "effective_from": "2026-01-01",
+			}
+			for k, v := range tt.override {
+				body[k] = v
+			}
+			delete(body, tt.omit)
+
+			at := testutil.NewAPITest(t, http.MethodPost, "/api/v1/admin/bpjs/configs", body)
+			at.WithAuthContext(&infrastructure.MyClaims{UserID: 1, CompanyID: 1})
+			rec, err := at.Execute(NewHandler(svc).Create)
+
+			assert.NoError(t, err)
+			assert.Equal(t, tt.wantStatus, rec.Code)
+		})
+	}
 }

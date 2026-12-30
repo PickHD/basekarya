@@ -61,4 +61,8 @@ type Detail struct {
 	Type constants.PayrollDetailType `json:"type"`
 
 	Amount float64 `json:"amount"`
+
+	// IsEmployerBorne marks amounts the company pays on top of the salary. They are not
+	// part of TotalAllowance or NetSalary.
+	IsEmployerBorne bool `json:"is_employer_borne"`
 }

@@ -216,23 +216,44 @@ func seededWithOldDate(existing, seed tax.TERBracket) bool {
 		existing.Rate == seed.Rate
 }
 
+// seedBPJSRateConfigs seeds the BPJS contribution rates. The JP wage cap rises every
+// March; add the new cap here once BPJS Ketenagakerjaan announces it.
 func seedBPJSRateConfigs(tx *gorm.DB) error {
-	efFrom := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := upgradeOldBPJSSeed(tx); err != nil {
+		return err
+	}
+
+	efFrom := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	kesehatanCap := 12000000.0
 
 	configs := []bpjs.BPJSRateConfig{
-		{Type: "KESEHATAN", EmployeeRate: 0.0100, EmployerRate: 0.0400, IsActive: true, EffectiveFrom: efFrom},
+		{Type: "KESEHATAN", EmployeeRate: 0.0100, EmployerRate: 0.0400, MaxSalaryCap: &kesehatanCap, IsActive: true, EffectiveFrom: efFrom},
 		{Type: "JHT", EmployeeRate: 0.0200, EmployerRate: 0.0370, IsActive: true, EffectiveFrom: efFrom},
 		{Type: "JKK", EmployeeRate: 0.0000, EmployerRate: 0.0054, IsActive: true, EffectiveFrom: efFrom},
 		{Type: "JKM", EmployeeRate: 0.0000, EmployerRate: 0.0030, IsActive: true, EffectiveFrom: efFrom},
-		{Type: "JP", EmployeeRate: 0.0100, EmployerRate: 0.0200, IsActive: true, EffectiveFrom: efFrom},
 	}
 
-	cap := 12000000.0
-	configs[0].MaxSalaryCap = &cap
+	jpCaps := []struct {
+		from time.Time
+		cap  float64
+	}{
+		{efFrom, 9559600}, // set in March 2023
+		{time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC), 10042300},
+		{time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC), 10547400},
+		{time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 11086300},
+	}
+	for i, c := range jpCaps {
+		config := bpjs.BPJSRateConfig{Type: "JP", EmployeeRate: 0.0100, EmployerRate: 0.0200, MaxSalaryCap: &c.cap, IsActive: true, EffectiveFrom: c.from}
+		if i+1 < len(jpCaps) {
+			until := jpCaps[i+1].from.AddDate(0, 0, -1)
+			config.EffectiveUntil = &until
+		}
+		configs = append(configs, config)
+	}
 
 	for _, c := range configs {
 		var existing bpjs.BPJSRateConfig
-		err := tx.Where("type = ?", c.Type).First(&existing).Error
+		err := tx.Where("type = ? AND company_id IS NULL AND DATE(effective_from) = ?", c.Type, c.EffectiveFrom.Format(time.DateOnly)).First(&existing).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			if err := tx.Create(&c).Error; err != nil {
 				return err
@@ -251,4 +272,17 @@ func seedBPJSRateConfigs(tx *gorm.DB) error {
 	}
 
 	return nil
+}
+
+// upgradeOldBPJSSeed converts rows from an earlier version of this seed, which dated the
+// rates from 2026 and had a single JP row without a wage cap.
+func upgradeOldBPJSSeed(tx *gorm.DB) error {
+	old := func() *gorm.DB {
+		return tx.Model(&bpjs.BPJSRateConfig{}).Where("company_id IS NULL AND DATE(effective_from) = ?", "2026-01-01")
+	}
+	if err := old().Where("type = ? AND max_salary_cap IS NULL", "JP").Delete(&bpjs.BPJSRateConfig{}).Error; err != nil {
+		return err
+	}
+	return old().Where("type IN ?", []string{"KESEHATAN", "JHT", "JKK", "JKM"}).
+		Update("effective_from", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)).Error
 }

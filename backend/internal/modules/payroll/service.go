@@ -98,8 +98,8 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 	var successCount int
 	periodDate := time.Date(req.Year, time.Month(req.Month), 1, 0, 0, 0, 0, time.Local)
 
-	// tax falls due at the end of the month, so use the rates in force on its last day
-	taxDate := periodDate.AddDate(0, 1, -1)
+	// PPh 21 and BPJS use the rates in force on the last day of the payroll period
+	rateDate := periodDate.AddDate(0, 1, -1)
 
 	var payrollsToInsert []Payroll
 
@@ -137,31 +137,33 @@ func (s *service) GenerateAll(ctx context.Context, req *GenerateRequest) (*Gener
 			}
 		}
 
-		// Calculate PPh 21 TER
-		var pph21Amount float64
-		if s.taxProv != nil {
-			result, err := s.taxProv.CalculateTER(ctx, baseSalary, emp.MaritalStatus, emp.DependentsCount, taxDate)
-			if err != nil {
-				return nil, fmt.Errorf("failed to calculate PPh 21 for employee %s: %w", emp.FullName, err)
-			}
-			pph21Amount = result.MonthlyPPh21
-		}
-
 		// Calculate BPJS contributions
 		var bpjsEmployeeTotal float64
 		var bpjsComponents []bpjs.BPJSComponent
 		if s.bpjsProv != nil {
-			components, err := s.bpjsProv.CalculateAll(ctx, baseSalary)
+			bpjsComponents, err = s.bpjsProv.CalculateAll(ctx, baseSalary, rateDate)
 			if err != nil {
-				logger.Warn("failed to calculate BPJS for employee %d: %v", emp.ID, err)
-			} else {
-				bpjsComponents = components
-				for _, c := range components {
-					if !c.IsEmployerBorne {
-						bpjsEmployeeTotal += c.EmployeeAmount
-					}
-				}
+				return nil, fmt.Errorf("failed to calculate BPJS for employee %s: %w", emp.FullName, err)
 			}
+		}
+
+		// reimbursements repay the employee's expenses, so they are not income
+		taxableGross := baseSalary + overtimeAmount
+		for _, c := range bpjsComponents {
+			if !c.IsEmployerBorne {
+				bpjsEmployeeTotal += c.EmployeeAmount
+			}
+			taxableGross += c.TaxableAmount()
+		}
+
+		// Calculate PPh 21 TER
+		var pph21Amount float64
+		if s.taxProv != nil {
+			result, err := s.taxProv.CalculateTER(ctx, taxableGross, emp.MaritalStatus, emp.DependentsCount, rateDate)
+			if err != nil {
+				return nil, fmt.Errorf("failed to calculate PPh 21 for employee %s: %w", emp.FullName, err)
+			}
+			pph21Amount = result.MonthlyPPh21
 		}
 
 		// calculate net salary
@@ -346,7 +348,7 @@ func (s *service) GetDetail(ctx context.Context, id uint) (*PayrollDetailRespons
 
 	emp := payroll.Employee
 
-	details := make([]Detail, len(payroll.Details))
+	details := make([]Detail, 0, len(payroll.Details))
 	for _, detail := range payroll.Details {
 		details = append(details, Detail{
 			ID:        detail.ID,
@@ -354,6 +356,8 @@ func (s *service) GetDetail(ctx context.Context, id uint) (*PayrollDetailRespons
 			Title:     detail.Title,
 			Type:      detail.Type,
 			Amount:    detail.Amount,
+
+			IsEmployerBorne: detail.IsEmployerBorne,
 		})
 	}
 
@@ -506,14 +510,7 @@ func (s *service) GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf
 	_ = pdf.CellWithOption(&gopdf.Rect{W: halfWidth, H: 25}, "  DEDUCTIONS (POTONGAN)", gopdf.CellOption{Border: gopdf.AllBorders, Align: gopdf.Middle | gopdf.Left})
 	currentY += 25
 
-	var earnings, deductions []PayrollDetail
-	for _, d := range payroll.Details {
-		if d.Type == constants.DetailTypeAllowance {
-			earnings = append(earnings, d)
-		} else {
-			deductions = append(deductions, d)
-		}
-	}
+	earnings, deductions, employerPaid := splitPayslipLines(payroll.Details)
 
 	maxRows := len(earnings)
 	if len(deductions) > maxRows {
@@ -590,7 +587,30 @@ func (s *service) GeneratePayslipPDF(ctx context.Context, id uint) (*gopdf.GoPdf
 	pdf.SetXY(marginLeft+thpLabelW, currentY)
 	_ = pdf.CellWithOption(&gopdf.Rect{W: thpValueW, H: 30}, formatCurrency(payroll.NetSalary)+"   ", gopdf.CellOption{Border: gopdf.Right | gopdf.Top | gopdf.Bottom, Align: gopdf.Middle | gopdf.Right})
 
-	currentY += 80
+	currentY += 45
+
+	// --- SECTION: PAID BY EMPLOYER ---
+	if len(employerPaid) > 0 {
+		pdf.SetXY(marginLeft, currentY)
+		_ = pdf.SetFont("Roboto-Bold", "", 10)
+		_ = pdf.Cell(nil, "PAID BY EMPLOYER (DITANGGUNG PERUSAHAAN)")
+		currentY += 14
+
+		pdf.SetXY(marginLeft, currentY)
+		_ = pdf.SetFont("Roboto", "", 9)
+		_ = pdf.Cell(nil, "Tidak termasuk take home pay")
+		currentY += 14
+
+		_ = pdf.SetFont("Roboto", "", 10)
+		for _, d := range employerPaid {
+			pdf.SetXY(marginLeft, currentY)
+			_ = pdf.CellWithOption(&gopdf.Rect{W: labelW, H: 16}, "   "+d.Title, gopdf.CellOption{Align: gopdf.Middle | gopdf.Left})
+			pdf.SetXY(marginLeft+labelW, currentY)
+			_ = pdf.CellWithOption(&gopdf.Rect{W: valueW, H: 16}, formatCurrency(d.Amount)+"   ", gopdf.CellOption{Align: gopdf.Middle | gopdf.Right})
+			currentY += 16
+		}
+	}
+	currentY += 35
 
 	// --- SECTION: SIGNATURE ---
 	signatureX := marginRight - 150.0
@@ -718,4 +738,20 @@ func (s *service) generatePayslipPDFBytes(ctx context.Context, id uint) ([]byte,
 	pdfBytes := pdf.GetBytesPdf()
 
 	return pdfBytes, payroll, nil
+}
+
+// splitPayslipLines groups payslip lines the way the payroll totals do: amounts paid by
+// the employer are in neither total.
+func splitPayslipLines(details []PayrollDetail) (earnings, deductions, employerPaid []PayrollDetail) {
+	for _, d := range details {
+		switch {
+		case d.IsEmployerBorne:
+			employerPaid = append(employerPaid, d)
+		case d.Type == constants.DetailTypeAllowance:
+			earnings = append(earnings, d)
+		default:
+			deductions = append(deductions, d)
+		}
+	}
+	return earnings, deductions, employerPaid
 }

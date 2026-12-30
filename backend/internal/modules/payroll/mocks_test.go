@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"basekarya-backend/internal/modules/bpjs"
 	"basekarya-backend/internal/modules/company"
 	"basekarya-backend/internal/modules/loan"
 	"basekarya-backend/internal/modules/tax"
@@ -132,6 +133,16 @@ func (m *mockTaxProvider) CalculateTER(ctx context.Context, gross float64, statu
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*tax.PPh21Result), args.Error(1)
+}
+
+type mockBPJSProvider struct{ mock.Mock }
+
+func (m *mockBPJSProvider) CalculateAll(ctx context.Context, monthlySalary float64, effectiveDate time.Time) ([]bpjs.BPJSComponent, error) {
+	args := m.Called(ctx, monthlySalary, effectiveDate.Format(time.DateOnly))
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]bpjs.BPJSComponent), args.Error(1)
 }
 
 type mockService struct{ mock.Mock }

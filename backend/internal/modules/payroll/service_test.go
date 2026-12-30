@@ -1,10 +1,12 @@
 package payroll
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
+	"basekarya-backend/internal/modules/bpjs"
 	"basekarya-backend/internal/modules/loan"
 	"basekarya-backend/internal/modules/tax"
 	"basekarya-backend/internal/modules/user"
@@ -154,6 +156,10 @@ func TestService_GenerateAll(t *testing.T) {
 }
 
 func newTaxedPayrollService(taxP *mockTaxProvider) (Service, *mockRepo) {
+	return newStatutoryPayrollService(taxP, nil, 0, 0)
+}
+
+func newStatutoryPayrollService(taxP TaxProvider, bpjsP BPJSProvider, reimbursed float64, overtimeMinutes int) (Service, *mockRepo) {
 	repo, userP, attend := &mockRepo{}, &mockUserProvider{}, &mockAttendanceProvider{}
 	reimburse, loanP, overtimeP := &mockReimbursementProvider{}, &mockLoanProvider{}, &mockOvertimeProvider{}
 
@@ -162,12 +168,12 @@ func newTaxedPayrollService(taxP *mockTaxProvider) (Service, *mockRepo) {
 	}, nil)
 	repo.On("GetExistingEmployeeID", mock.Anything, 2, 2025).Return(map[uint]bool{}, nil)
 	attend.On("GetBulkLateDuration", mock.Anything, 2, 2025).Return(map[uint]int{}, nil)
-	reimburse.On("GetBulkApprovedAmount", mock.Anything, 2, 2025).Return(map[uint]float64{}, nil)
+	reimburse.On("GetBulkApprovedAmount", mock.Anything, 2, 2025).Return(map[uint]float64{10: reimbursed}, nil)
 	loanP.On("GetBulkActiveLoansByEmployeeIds", mock.Anything, mock.Anything).Return(map[uint]loan.Loan{}, nil)
-	overtimeP.On("GetBulkActiveOvertimesByEmployeeIds", mock.Anything, 2, 2025, mock.Anything).Return(map[uint]int{}, nil)
+	overtimeP.On("GetBulkActiveOvertimesByEmployeeIds", mock.Anything, 2, 2025, mock.Anything).Return(map[uint]int{1: overtimeMinutes}, nil)
 	repo.On("CreateBulk", mock.Anything, mock.Anything).Return(nil)
 
-	return NewService(repo, userP, reimburse, attend, nil, nil, nil, nil, nil, loanP, overtimeP, taxP, nil), repo
+	return NewService(repo, userP, reimburse, attend, nil, nil, nil, nil, nil, loanP, overtimeP, taxP, bpjsP), repo
 }
 
 func TestService_GenerateAll_UsesTaxRatesOfPayrollPeriod(t *testing.T) {
@@ -183,6 +189,53 @@ func TestService_GenerateAll_UsesTaxRatesOfPayrollPeriod(t *testing.T) {
 	created := *repo.Calls[len(repo.Calls)-1].Arguments.Get(1).(*[]Payroll)
 	require.Len(t, created, 1)
 	assert.Equal(t, float64(9850000), created[0].NetSalary)
+}
+
+func TestService_GenerateAll_TaxesOvertimeAndEmployerPremiums(t *testing.T) {
+	bpjsP := &mockBPJSProvider{}
+	// BPJS is based on the base salary only, at the rates of the payroll period.
+	bpjsP.On("CalculateAll", mock.Anything, float64(10000000), "2025-02-28").Return([]bpjs.BPJSComponent{
+		{Type: "KESEHATAN", EmployeeAmount: 100000},
+		{Type: "KESEHATAN", EmployerAmount: 400000, IsEmployerBorne: true},
+		{Type: "JHT", EmployeeAmount: 200000},
+		{Type: "JHT", EmployerAmount: 370000, IsEmployerBorne: true},
+		{Type: "JKK", EmployerAmount: 54000, IsEmployerBorne: true},
+		{Type: "JKM", EmployerAmount: 30000, IsEmployerBorne: true},
+		{Type: "JP", EmployeeAmount: 100000},
+		{Type: "JP", EmployerAmount: 200000, IsEmployerBorne: true},
+	}, nil)
+	taxP := &mockTaxProvider{}
+	taxP.On("CalculateTER", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(&tax.PPh21Result{MonthlyPPh21: 200000}, nil)
+	svc, repo := newStatutoryPayrollService(taxP, bpjsP, 750000, 60)
+
+	_, err := svc.GenerateAll(testutil.CtxWithTenant(1, 1, false), &GenerateRequest{Month: 2, Year: 2025})
+
+	require.NoError(t, err)
+	overtime := 1.5 * 10000000.0 / 173
+	// The reimbursement and the employer's JHT and JP contributions are not taxed.
+	assert.InDelta(t, 10000000+overtime+400000+54000+30000, taxP.Calls[0].Arguments.Get(1), 0.01)
+	// Employer premiums raise the tax base, not the take-home pay.
+	created := *repo.Calls[len(repo.Calls)-1].Arguments.Get(1).(*[]Payroll)
+	require.Len(t, created, 1)
+	assert.InDelta(t, 10000000+overtime+750000-400000-200000, created[0].NetSalary, 0.01)
+}
+
+func TestService_GenerateAll_StopsWhenBPJSCannotBeCalculated(t *testing.T) {
+	bpjsP := &mockBPJSProvider{}
+	bpjsP.On("CalculateAll", mock.Anything, mock.Anything, mock.Anything).Return(nil, errors.New("no BPJS rates found"))
+	taxP := &mockTaxProvider{}
+	taxP.On("CalculateTER", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(&tax.PPh21Result{}, nil)
+	svc, repo := newStatutoryPayrollService(taxP, bpjsP, 0, 0)
+
+	resp, err := svc.GenerateAll(testutil.CtxWithTenant(1, 1, false), &GenerateRequest{Month: 2, Year: 2025})
+
+	require.Error(t, err)
+	assert.Nil(t, resp)
+	assert.Contains(t, err.Error(), "Siti")
+	assert.Contains(t, err.Error(), "no BPJS rates found")
+	repo.AssertNotCalled(t, "CreateBulk", mock.Anything, mock.Anything)
 }
 
 func TestService_GenerateAll_StopsWhenTaxCannotBeCalculated(t *testing.T) {
@@ -335,6 +388,40 @@ func TestService_GetDetail(t *testing.T) {
 			}
 		})
 	}
+}
+
+func payslipDetails() []PayrollDetail {
+	return []PayrollDetail{
+		{ID: 1, PayrollID: 1, Title: "Base Salary", Type: constants.DetailTypeAllowance, Amount: 5000000},
+		{ID: 2, PayrollID: 1, Title: "BPJS JHT", Type: constants.DetailTypeDeduction, Amount: 100000},
+		{ID: 3, PayrollID: 1, Title: "BPJS JHT (Employer)", Type: constants.DetailTypeAllowance, Amount: 185000, IsEmployerBorne: true},
+	}
+}
+
+func TestService_GetDetail_MarksEmployerBorneLines(t *testing.T) {
+	svc, repo, _, _, _, _, _, _, _, _, _ := newTestService()
+	repo.On("FindByID", mock.Anything, uint(1)).Return(&Payroll{ID: 1, Employee: &user.Employee{ID: 1}, Details: payslipDetails()}, nil)
+
+	resp, err := svc.GetDetail(testutil.CtxWithTenant(1, 1, false), 1)
+
+	require.NoError(t, err)
+	body, err := json.Marshal(resp.Details)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[
+		{"id": 1, "payroll_id": 1, "title": "Base Salary", "type": "ALLOWANCE", "amount": 5000000, "is_employer_borne": false},
+		{"id": 2, "payroll_id": 1, "title": "BPJS JHT", "type": "DEDUCTION", "amount": 100000, "is_employer_borne": false},
+		{"id": 3, "payroll_id": 1, "title": "BPJS JHT (Employer)", "type": "ALLOWANCE", "amount": 185000, "is_employer_borne": true}
+	]`, string(body))
+}
+
+func TestSplitPayslipLines(t *testing.T) {
+	d := payslipDetails()
+
+	earnings, deductions, employerPaid := splitPayslipLines(d)
+
+	assert.Equal(t, []PayrollDetail{d[0]}, earnings)
+	assert.Equal(t, []PayrollDetail{d[1]}, deductions)
+	assert.Equal(t, []PayrollDetail{d[2]}, employerPaid)
 }
 
 func TestService_MarkAsPaid(t *testing.T) {
